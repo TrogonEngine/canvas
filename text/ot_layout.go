@@ -17,6 +17,7 @@ package text
 import (
 	"encoding/binary"
 	"sort"
+	"sync"
 )
 
 // otLayoutHeader holds the parsed header of a GSUB or GPOS table.
@@ -259,12 +260,15 @@ func parseCoverage(data []byte) otCoverage {
 	format := binary.BigEndian.Uint16(data[0:2])
 	switch format {
 	case 1:
-		return parseCoverageFormat1(data)
+		if c := parseCoverageFormat1(data); c != nil {
+			return c
+		}
 	case 2:
-		return parseCoverageFormat2(data)
-	default:
-		return nil
+		if c := parseCoverageFormat2(data); c != nil {
+			return c
+		}
 	}
+	return nil // not a typed nil, which callers could not tell from a table
 }
 
 // coverageFormat1 is a sorted glyph list.
@@ -342,6 +346,41 @@ func (c *coverageFormat2) contains(glyphID uint16) (int, bool) {
 	return -1, false
 }
 
+// otDecoded keeps the Coverage and ClassDef tables of one GSUB or GPOS table, so
+// that shaping decodes each of them once and not once per shaped text. A table
+// is identified by its first byte in the font data, which never changes, so
+// the number of entries is bounded by the subtables of the font. It is safe for
+// concurrent use; the zero value is ready to use.
+type otDecoded struct {
+	coverages sync.Map // *byte to otCoverage
+	classDefs sync.Map // *byte to otClassDef
+}
+
+// coverage returns the Coverage table at the start of data, or nil if it is
+// malformed.
+func (d *otDecoded) coverage(data []byte) otCoverage {
+	return decodeOnce(&d.coverages, data, parseCoverage)
+}
+
+// classDef returns the ClassDef table at the start of data, or nil if it is
+// malformed.
+func (d *otDecoded) classDef(data []byte) otClassDef {
+	return decodeOnce(&d.classDefs, data, parseClassDef)
+}
+
+func decodeOnce[T any](tables *sync.Map, data []byte, parse func([]byte) T) T {
+	if len(data) == 0 {
+		return parse(data)
+	}
+	if v, ok := tables.Load(&data[0]); ok {
+		t, _ := v.(T) // a malformed table was stored as nil
+		return t
+	}
+	t := parse(data)
+	tables.Store(&data[0], t)
+	return t
+}
+
 // --- ClassDef Tables ---
 
 // otClassDef assigns glyphs to classes.
@@ -358,12 +397,15 @@ func parseClassDef(data []byte) otClassDef {
 	format := binary.BigEndian.Uint16(data[0:2])
 	switch format {
 	case 1:
-		return parseClassDefFormat1(data)
+		if c := parseClassDefFormat1(data); c != nil {
+			return c
+		}
 	case 2:
-		return parseClassDefFormat2(data)
-	default:
-		return nil
+		if c := parseClassDefFormat2(data); c != nil {
+			return c
+		}
 	}
+	return nil // not a typed nil, which callers could not tell from a table
 }
 
 // classDefFormat1 assigns classes via a contiguous array starting at startGlyphID.

@@ -21,6 +21,7 @@ type gsubTable struct {
 	scripts  []otScript
 	features []otFeature
 	lookups  []otLookup
+	decoded  otDecoded
 }
 
 // parseGSUB parses the raw GSUB table data.
@@ -110,13 +111,13 @@ func (g *gsubTable) applyExtensionLookup(lu *otLookup, glyphs []shapingGlyph) []
 func (g *gsubTable) applySubtable(lookupType uint16, data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	switch lookupType {
 	case 1:
-		return applySingleSubst(data, glyphs)
+		return applySingleSubst(&g.decoded, data, glyphs)
 	case 2:
-		return applyMultipleSubst(data, glyphs)
+		return applyMultipleSubst(&g.decoded, data, glyphs)
 	case 3:
-		return applyAlternateSubst(data, glyphs)
+		return applyAlternateSubst(&g.decoded, data, glyphs)
 	case 4:
-		return applyLigatureSubst(data, glyphs)
+		return applyLigatureSubst(&g.decoded, data, glyphs)
 	default:
 		// Types 5, 6, 8 (contextual, chaining, reverse) not yet implemented.
 		return glyphs
@@ -126,7 +127,7 @@ func (g *gsubTable) applySubtable(lookupType uint16, data []byte, glyphs []shapi
 // --- Lookup Type 1: Single Substitution ---
 
 // applySingleSubst applies single substitution (one glyph → one glyph).
-func applySingleSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
+func applySingleSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	if len(data) < 6 {
 		return glyphs
 	}
@@ -135,7 +136,7 @@ func applySingleSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	if covOffset >= len(data) {
 		return glyphs
 	}
-	cov := parseCoverage(data[covOffset:])
+	cov := dec.coverage(data[covOffset:])
 	if cov == nil {
 		return glyphs
 	}
@@ -168,7 +169,7 @@ func applySingleSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
 // --- Lookup Type 2: Multiple Substitution ---
 
 // applyMultipleSubst replaces one glyph with a sequence of glyphs.
-func applyMultipleSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
+func applyMultipleSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	if len(data) < 6 {
 		return glyphs
 	}
@@ -180,7 +181,7 @@ func applyMultipleSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	if covOffset >= len(data) {
 		return glyphs
 	}
-	cov := parseCoverage(data[covOffset:])
+	cov := dec.coverage(data[covOffset:])
 	if cov == nil {
 		return glyphs
 	}
@@ -228,7 +229,7 @@ func applyMultipleSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
 // applyAlternateSubst replaces a glyph with an alternate form.
 // Always selects the first alternate (index 0). Full alternate selection
 // would require user-facing API to choose which alternate.
-func applyAlternateSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
+func applyAlternateSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	if len(data) < 6 {
 		return glyphs
 	}
@@ -240,7 +241,7 @@ func applyAlternateSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	if covOffset >= len(data) {
 		return glyphs
 	}
-	cov := parseCoverage(data[covOffset:])
+	cov := dec.coverage(data[covOffset:])
 	if cov == nil {
 		return glyphs
 	}
@@ -275,7 +276,7 @@ func applyAlternateSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
 
 // applyLigatureSubst applies ligature substitution (many glyphs → one glyph).
 // For example, 'f' + 'i' → 'fi' ligature glyph.
-func applyLigatureSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
+func applyLigatureSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	if len(data) < 6 {
 		return glyphs
 	}
@@ -287,7 +288,7 @@ func applyLigatureSubst(data []byte, glyphs []shapingGlyph) []shapingGlyph {
 	if covOffset >= len(data) {
 		return glyphs
 	}
-	cov := parseCoverage(data[covOffset:])
+	cov := dec.coverage(data[covOffset:])
 	if cov == nil {
 		return glyphs
 	}
