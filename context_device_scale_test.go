@@ -7,7 +7,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/gogpu/gg/text"
+	"github.com/trogonengine/canvas/text"
 )
 
 func TestNewContextWithScale(t *testing.T) {

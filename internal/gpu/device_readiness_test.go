@@ -9,7 +9,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // Having a device object is not sufficient to accept a draw: device setup

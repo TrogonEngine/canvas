@@ -1,8 +1,8 @@
-module github.com/gogpu/gg/examples/sdf
+module github.com/trogonengine/canvas/examples/sdf
 
 go 1.25.0
 
-require github.com/gogpu/gg v0.52.8
+require github.com/trogonengine/canvas v0.52.8
 
 require (
 	github.com/gogpu/gpucontext v0.32.1 // indirect

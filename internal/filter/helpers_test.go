@@ -1,6 +1,6 @@
 package filter
 
-import "github.com/gogpu/gg"
+import gg "github.com/trogonengine/canvas"
 
 // Test helper functions shared across filter tests.
 

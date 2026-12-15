@@ -3,8 +3,8 @@
 package gpu
 
 import (
-	"github.com/gogpu/gg/internal/wide"
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/internal/wide"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // SIMD-optimized operations for sparse strips rasterization.

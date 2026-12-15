@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
 )
 
 // glyphMaskTestFont returns a usable TTF face or skips. Mirrors the candidate

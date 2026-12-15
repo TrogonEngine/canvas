@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
-	"github.com/gogpu/gg/text/msdf"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
+	"github.com/trogonengine/canvas/text/msdf"
 )
 
 // GPUTextEngine manages MSDF atlas generation and text layout for GPU

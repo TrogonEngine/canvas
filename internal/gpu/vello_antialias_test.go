@@ -9,7 +9,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // TestSnapPathToPixelGrid verifies that coordinates are rounded to integers.

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // transformMatrix parses an SVG transform list into a matrix. The returned

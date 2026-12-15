@@ -5,7 +5,7 @@ package gpu
 import (
 	"sync"
 
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // SparseStripsRasterizer is the main entry point for vello-style sparse strips rendering.

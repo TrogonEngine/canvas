@@ -9,9 +9,9 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/gogpu/gg/internal/gpu"
-	"github.com/gogpu/gg/internal/raster"
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/internal/gpu"
+	"github.com/trogonengine/canvas/internal/raster"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // =============================================================================

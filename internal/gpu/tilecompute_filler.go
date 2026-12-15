@@ -3,9 +3,9 @@
 package gpu
 
 import (
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/internal/gpu/tilecompute"
-	"github.com/gogpu/gg/scene"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/internal/gpu/tilecompute"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // TileComputeFiller implements gg.CoverageFiller using the tilecompute

@@ -5,7 +5,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/gogpu/gg/text"
+	"github.com/trogonengine/canvas/text"
 )
 
 // msdfErrorCorrectionThreshold is the maximum allowed deviation (as a

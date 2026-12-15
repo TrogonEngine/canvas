@@ -10,9 +10,9 @@ import (
 
 	"golang.org/x/image/font/gofont/goregular"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 func TestMakeGlyphMaskLCDUniform(t *testing.T) {

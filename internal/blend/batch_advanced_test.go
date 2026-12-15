@@ -3,7 +3,7 @@ package blend
 import (
 	"testing"
 
-	"github.com/gogpu/gg/internal/wide"
+	"github.com/trogonengine/canvas/internal/wide"
 )
 
 // TestBatchAdvancedBasic tests that advanced batch blend modes execute without errors.

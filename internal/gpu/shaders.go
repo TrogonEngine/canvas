@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // Embedded WGSL shader sources.

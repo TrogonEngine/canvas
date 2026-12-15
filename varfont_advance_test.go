@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gogpu/gg/text"
+	"github.com/trogonengine/canvas/text"
 )
 
 // TestRegression_VariableFontShear_LettersOverlap reproduces the P0 regression

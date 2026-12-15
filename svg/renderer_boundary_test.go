@@ -4,8 +4,8 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/scene"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/scene"
 )
 
 func TestImmediateRendererSkipsInvalidAndInvisibleGeometry(t *testing.T) {

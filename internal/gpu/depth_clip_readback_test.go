@@ -14,10 +14,10 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // TestDepthClipReadback draws content under an arbitrary-path clip (GPU-CLIP-003a: stencil fill of the clip path, a

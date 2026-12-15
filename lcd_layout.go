@@ -1,6 +1,6 @@
 package gg
 
-import "github.com/gogpu/gg/text"
+import "github.com/trogonengine/canvas/text"
 
 // LCDLayout describes a requested physical subpixel arrangement on the display.
 // Most LCD monitors use horizontal RGB stripe ordering, where each pixel

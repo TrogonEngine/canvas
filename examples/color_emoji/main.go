@@ -23,7 +23,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/gogpu/gg/text/emoji"
+	"github.com/trogonengine/canvas/text/emoji"
 )
 
 func main() {

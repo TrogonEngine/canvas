@@ -7,7 +7,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // Real JetBrains SVG icons (Apache 2.0 license) for testing.

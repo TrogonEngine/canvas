@@ -4,8 +4,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/scene"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // gpuTracker is a mock accelerator that counts FillShape/FillPath calls.

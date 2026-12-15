@@ -6,8 +6,8 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
+	gg "github.com/trogonengine/canvas"
 )
 
 // ggDamageOverlay implements gpucontext.DamageOverlayRenderer with text labels.

@@ -8,10 +8,10 @@ import (
 	"os"
 	"sync"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // GlyphMaskEngine manages the CPU-rasterized glyph mask atlas and produces

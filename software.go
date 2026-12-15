@@ -4,8 +4,8 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/gogpu/gg/internal/raster"
-	"github.com/gogpu/gg/internal/stroke"
+	"github.com/trogonengine/canvas/internal/raster"
+	"github.com/trogonengine/canvas/internal/stroke"
 )
 
 // SoftwareRenderer is a CPU-based scanline rasterizer using analytic anti-aliasing.

@@ -6,9 +6,9 @@
 package gpu
 
 import (
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/internal/gpu/tilecompute"
-	"github.com/gogpu/gg/internal/stroke"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/internal/gpu/tilecompute"
+	"github.com/trogonengine/canvas/internal/stroke"
 )
 
 // flushCubics flattens accumulated cubic beziers into line segments and appends them.

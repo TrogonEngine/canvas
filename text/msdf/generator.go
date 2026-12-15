@@ -4,7 +4,7 @@ import (
 	"math"
 	"sync"
 
-	"github.com/gogpu/gg/text"
+	"github.com/trogonengine/canvas/text"
 )
 
 // Generator creates MSDF textures from glyph outlines.

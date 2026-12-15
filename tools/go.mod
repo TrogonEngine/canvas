@@ -1,4 +1,4 @@
-module github.com/gogpu/gg/tools
+module github.com/trogonengine/canvas/tools
 
 go 1.25.0
 

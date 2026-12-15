@@ -5,9 +5,9 @@ package gpu
 import (
 	"testing"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // TestBuildGlyphMaskDrawCalls_QuadOffsetOnNilBindGroup is a regression test

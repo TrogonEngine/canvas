@@ -3,7 +3,7 @@
 // Package gpu provides the Pure Go GPU accelerator for gg.
 //
 // This is an internal package. GPU rendering is opt-in for library users
-// through the public package github.com/gogpu/gg/gpu, which registers the
+// through the public package github.com/trogonengine/canvas/gpu, which registers the
 // SDF accelerator and the coverage filler on import.
 //
 // The accelerator builds on the gogpu/wgpu Pure Go WebGPU implementation
@@ -62,16 +62,16 @@
 //
 // # Requirements
 //
-//   - gogpu/wgpu (github.com/gogpu/wgpu)
+//   - gogpu/wgpu (github.com/trogonengine/gpu)
 //   - a platform where the Pure Go backends build (windows, linux, darwin,
 //     android); elsewhere the accelerator reports no adapter and gg stays on
 //     the CPU core
 //
 // # Related Packages
 //
-//   - github.com/gogpu/gg: core 2D graphics library
-//   - github.com/gogpu/gg/scene: scene graph and retained-mode API
-//   - github.com/gogpu/wgpu: Pure Go WebGPU implementation
+//   - github.com/trogonengine/canvas: core 2D graphics library
+//   - github.com/trogonengine/canvas/scene: scene graph and retained-mode API
+//   - github.com/trogonengine/gpu: Pure Go WebGPU implementation
 //
 // # References
 //

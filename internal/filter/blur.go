@@ -4,8 +4,8 @@ import (
 	"math"
 	"sync"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/scene"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // BlurFilter applies separable Gaussian blur to an image.

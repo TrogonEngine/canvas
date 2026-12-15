@@ -26,7 +26,7 @@
 // # Example
 //
 //	// Import to register the backend
-//	import _ "github.com/gogpu/gg/recording/backends/raster"
+//	import _ "github.com/trogonengine/canvas/recording/backends/raster"
 //
 //	// Create via registry
 //	backend, _ := recording.NewBackend("raster")
@@ -47,9 +47,9 @@ import (
 	"image/png"
 	"io"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/recording"
-	"github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/recording"
+	"github.com/trogonengine/canvas/text"
 )
 
 func init() {

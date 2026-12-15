@@ -6,9 +6,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/recording"
-	"github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/recording"
+	"github.com/trogonengine/canvas/text"
 	"golang.org/x/image/font/gofont/goregular"
 )
 

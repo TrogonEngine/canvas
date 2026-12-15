@@ -27,8 +27,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/gogpu/gg/internal/gpu"
-	"github.com/gogpu/gg/internal/gpu/tilecompute"
+	"github.com/trogonengine/canvas/internal/gpu"
+	"github.com/trogonengine/canvas/internal/gpu/tilecompute"
 )
 
 const (

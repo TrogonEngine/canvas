@@ -3,7 +3,7 @@ package gg
 import (
 	"testing"
 
-	"github.com/gogpu/gg/text"
+	"github.com/trogonengine/canvas/text"
 )
 
 func TestLCDLayoutConstants(t *testing.T) {

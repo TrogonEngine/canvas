@@ -9,8 +9,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
+	gg "github.com/trogonengine/canvas"
 )
 
 // Mock types for Render() tests. These extend mockRenderTarget from canvas_test.go

@@ -5,7 +5,7 @@ package gpu
 import (
 	"math"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // fanFlattenTolerance is the maximum allowed deviation between a curve and its

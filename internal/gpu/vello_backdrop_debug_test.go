@@ -4,10 +4,10 @@ package gpu
 
 import (
 	"fmt"
-	"github.com/gogpu/gg/internal/raster"
+	"github.com/trogonengine/canvas/internal/raster"
 	"testing"
 
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // TestBackdropDebug traces backdrop computation for circle r=80

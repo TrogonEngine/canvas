@@ -9,8 +9,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
+	gg "github.com/trogonengine/canvas"
 )
 
 // --- Vertex data tests ---

@@ -6,9 +6,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // TestDepthClipPipeline_Lifecycle verifies DepthClipPipeline creation,

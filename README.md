@@ -53,7 +53,7 @@
 ## Installation
 
 ```bash
-go get github.com/gogpu/gg
+go get github.com/trogonengine/canvas
 ```
 
 **Requirements:** Go 1.25+
@@ -66,8 +66,8 @@ go get github.com/gogpu/gg
 package main
 
 import (
-    "github.com/gogpu/gg"
-    "github.com/gogpu/gg/text"
+    "github.com/trogonengine/canvas"
+    "github.com/trogonengine/canvas/text"
 )
 
 func main() {
@@ -217,8 +217,8 @@ When no GPU is registered, rendering uses the high-quality CPU rasterizer (defau
 
 ```go
 import (
-    "github.com/gogpu/gg"
-    _ "github.com/gogpu/gg/gpu" // opt-in GPU acceleration
+    "github.com/trogonengine/canvas"
+    _ "github.com/trogonengine/canvas/gpu" // opt-in GPU acceleration
 )
 
 func main() {
@@ -287,8 +287,8 @@ dc := gg.NewContext(800, 600, gg.WithPixmap(pm))
 | **Tile Rasterizers** | `internal/gpu/` (4×4), `internal/gpu/tilecompute/` (16×16) | SparseStrips + TileCompute, both ported from Vello |
 | **GPU Accelerator** | `internal/gpu` | Seven-tier GPU pipeline (SDF, Convex, Stencil+Cover, Textured Quad, MSDF Text, Compute, Glyph Mask) |
 | **Scene Text** | `scene/` | TagText glyph references (ADR-022): shape once at recording, resolve at render via DrawShapedGlyphs → Tier 6/4. Atlas zoom resilience (Skia size buckets). |
-| **GPU + Tiles** | `gpu/` | Opt-in via `import _ "github.com/gogpu/gg/gpu"` (GPU + tile rasterizers) |
-| **Tiles Only** | `raster/` | Opt-in via `import _ "github.com/gogpu/gg/raster"` (CPU-only tiles) |
+| **GPU + Tiles** | `gpu/` | Opt-in via `import _ "github.com/trogonengine/canvas/gpu"` (GPU + tile rasterizers) |
+| **Tiles Only** | `raster/` | Opt-in via `import _ "github.com/trogonengine/canvas/raster"` (CPU-only tiles) |
 | **Software** | Root `gg` package | Default CPU renderer with smart algorithm selection |
 
 ---
@@ -347,9 +347,9 @@ and atlas batching:
 
 ```go
 import (
-    "github.com/gogpu/gg"
-    "github.com/gogpu/gg/scene"
-    "github.com/gogpu/gg/text"
+    "github.com/trogonengine/canvas"
+    "github.com/trogonengine/canvas/scene"
+    "github.com/trogonengine/canvas/text"
 )
 
 s := scene.NewScene()
@@ -524,7 +524,7 @@ Record drawing operations and export to PDF or SVG:
 
 ```go
 import (
-    "github.com/gogpu/gg/recording"
+    "github.com/trogonengine/canvas/recording"
     _ "github.com/gogpu/gg-pdf" // Register PDF backend
     _ "github.com/gogpu/gg-svg" // Register SVG backend
 )

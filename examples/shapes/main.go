@@ -4,7 +4,7 @@ import (
 	"log"
 	"math"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 func main() {

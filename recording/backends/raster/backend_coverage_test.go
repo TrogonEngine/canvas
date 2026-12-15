@@ -3,8 +3,8 @@ package raster
 import (
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/recording"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/recording"
 )
 
 func TestBackendApplyBrushLinearGradient(t *testing.T) {

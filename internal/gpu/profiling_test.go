@@ -14,8 +14,8 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/internal/stroke"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/internal/stroke"
 )
 
 // --- Struct size report ---

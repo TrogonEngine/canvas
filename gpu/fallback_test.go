@@ -7,8 +7,8 @@ import (
 	"image"
 	"testing"
 
-	"github.com/gogpu/gg"
-	_ "github.com/gogpu/gg/gpu"
+	gg "github.com/trogonengine/canvas"
+	_ "github.com/trogonengine/canvas/gpu"
 )
 
 // Registering the accelerator must not cost the caller its geometry.

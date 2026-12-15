@@ -3,7 +3,7 @@ package scene
 import (
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // --- Scene Path tests ---

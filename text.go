@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/gogpu/gg/text"
+	"github.com/trogonengine/canvas/text"
 )
 
 // forceTextMode lets a developer override text rendering globally via the

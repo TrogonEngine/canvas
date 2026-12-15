@@ -3,8 +3,8 @@
 package gpu
 
 import (
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/scene"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // SparseStripsFiller implements gg.CoverageFiller using the SparseStrips

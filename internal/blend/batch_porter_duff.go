@@ -1,6 +1,6 @@
 package blend
 
-import "github.com/gogpu/gg/internal/wide"
+import "github.com/trogonengine/canvas/internal/wide"
 
 // BatchBlendFunc is signature for batch blend operations on 16 pixels.
 // It operates on a BatchState which contains source and destination RGBA channels

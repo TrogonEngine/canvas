@@ -61,7 +61,7 @@ type GPUAccelerator interface {
 }
 
 // Register via blank import pattern
-import _ "github.com/gogpu/gg/gpu"  // enables GPU acceleration
+import _ "github.com/trogonengine/canvas/gpu"  // enables GPU acceleration
 ```
 
 Optional extension interfaces for gogpu integration:
@@ -756,7 +756,7 @@ Converts stroked paths to filled outlines using the kurbo/tiny-skia algorithm:
 The `integration/ggcanvas/` package bridges gg with gogpu for windowed rendering:
 
 ```go
-import "github.com/gogpu/gg/integration/ggcanvas"
+import "github.com/trogonengine/canvas/integration/ggcanvas"
 
 canvas := ggcanvas.New(provider, width, height)
 // Auto-configures: device scale, OS font smoothing/LCD layout, resource tracking
@@ -902,7 +902,7 @@ gg and gogpu are **independent libraries** that can interoperate via gpucontext:
 | Pattern | Source | Implementation |
 |---------|--------|----------------|
 | **Scene Delegation** | Qt/Skia/Vello/Flutter | Scene orchestrates tiles, SoftwareRenderer rasterizes |
-| **GPU Accelerator** | gg v0.26.0 | Opt-in GPU via `import _ "github.com/gogpu/gg/gpu"` |
+| **GPU Accelerator** | gg v0.26.0 | Opt-in GPU via `import _ "github.com/trogonengine/canvas/gpu"` |
 | **Six-Tier Rendering** | Skia Ganesh/Impeller/Vello | SDF, convex, stencil+cover, MSDF text, glyph mask (render pass) + compute pipeline |
 | **9-Stage Compute** | vello | pathtag→draw→path_count→backdrop→coarse→path_tiling→fine GPU compute |
 | **SDF Shape Rendering** | Shadertoy/GPU Gems | Per-pixel signed distance field for circles/rrects |

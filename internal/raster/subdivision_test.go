@@ -1,7 +1,7 @@
 package raster
 
 import (
-	"github.com/gogpu/gg/internal/stroke"
+	"github.com/trogonengine/canvas/internal/stroke"
 	"testing"
 )
 

@@ -3,7 +3,7 @@ package msdf
 import (
 	"math"
 
-	"github.com/gogpu/gg/text"
+	"github.com/trogonengine/canvas/text"
 )
 
 // Contour represents a closed contour of edges.

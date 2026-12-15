@@ -8,7 +8,7 @@ package gpu
 import (
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // Empty paths must be no-ops even before a device has been initialized.

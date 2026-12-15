@@ -13,9 +13,9 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
 	"github.com/gogpu/gputypes"
+	gg "github.com/trogonengine/canvas"
 )
 
 // stableProvider is intentionally a fresh wrapper around the same opaque
