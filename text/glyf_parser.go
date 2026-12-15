@@ -97,7 +97,21 @@ func ParseGlyfContours(fontData []byte, gid GlyphID) (*GlyfContours, error) {
 	if err != nil {
 		return nil, fmt.Errorf("text: glyf parser: failed to load font: %w", err)
 	}
+	return glyfContoursFromTables(tables, gid)
+}
 
+// parsedGlyfContours is ParseGlyfContours for a parsed font. A font that holds
+// its tables does not read the table directory of fontData again, and a font of
+// a collection reads its own tables instead of those of the first font.
+func parsedGlyfContours(font ParsedFont, fontData []byte, gid GlyphID) (*GlyfContours, error) {
+	if f, ok := font.(*ownParsedFont); ok && f.tables != nil {
+		return glyfContoursFromTables(f.tables, gid)
+	}
+	return ParseGlyfContours(fontData, gid)
+}
+
+// glyfContoursFromTables extracts the contours of gid from the tables of a font.
+func glyfContoursFromTables(tables map[string][]byte, gid GlyphID) (*GlyfContours, error) {
 	headData, ok := tables["head"]
 	if !ok || len(headData) < 54 {
 		return nil, fmt.Errorf("text: glyf parser: missing or invalid head table")

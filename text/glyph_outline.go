@@ -658,7 +658,7 @@ func (e *OutlineExtractor) extractFromOwn(f *ownParsedFont, gid GlyphID, size fl
 	}
 
 	// Parse raw contour points from glyf table.
-	contours, err := ParseGlyfContours(rawData, gid)
+	contours, err := parsedGlyfContours(f, rawData, gid)
 	if err != nil {
 		return nil, err
 	}
