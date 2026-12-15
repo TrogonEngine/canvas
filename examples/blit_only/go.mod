@@ -3,7 +3,7 @@ module github.com/trogonengine/canvas/examples/blit_only
 go 1.25.5
 
 require (
-	github.com/trogonengine/canvas v0.52.10-0.20261215162609-ffebc86343c3
+	github.com/trogonengine/canvas v0.1.0-alpha.1
 	github.com/trogonengine/platform v0.56.1-0.20261215162609-93d440ff30be
 )
 
