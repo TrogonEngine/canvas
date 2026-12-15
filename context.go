@@ -1681,6 +1681,9 @@ func (c *Context) flushGPUAccelerator() {
 // When a mask is active and the accelerator implements MaskAware, the mask
 // is uploaded as a GPU texture. Otherwise, falls back to CPU.
 func (c *Context) tryGPUFill() error {
+	if !gpuPaintsOneColour(c.paint.IsFillSolid(), c.paint.FillBrush()) {
+		return ErrFallbackToCPU
+	}
 	cleanup, err := c.setupGPUMask()
 	if err != nil {
 		return err
@@ -1701,6 +1704,9 @@ func (c *Context) tryGPUFill() error {
 // When a mask is active and the accelerator implements MaskAware, the mask
 // is uploaded as a GPU texture. Otherwise, falls back to CPU.
 func (c *Context) tryGPUStroke() error {
+	if !gpuPaintsOneColour(c.paint.IsStrokeSolid(), c.paint.StrokeBrush()) {
+		return ErrFallbackToCPU
+	}
 	cleanup, err := c.setupGPUMask()
 	if err != nil {
 		return err
@@ -1715,6 +1721,22 @@ func (c *Context) tryGPUStroke() error {
 	}
 	c.warnGPUFallback("tryGPUStroke")
 	return c.tryGPUOp(a, a.StrokeShape, a.StrokePath, AccelStroke)
+}
+
+// gpuPaintsOneColour reports whether one side of a paint is something the GPU
+// accelerators can draw: a single color.
+//
+// They paint every draw in one color, read from the brush at (0, 0), so a
+// gradient or a pattern would come out as a flat fill of its first color.
+// Such a draw is left to the CPU, which samples the brush per pixel; doFill
+// and doStroke flush pending GPU work before the CPU draws, so the order of
+// draws is kept. A side with no brush at all is the default solid black.
+func gpuPaintsOneColour(solid bool, b Brush) bool {
+	if solid || b == nil {
+		return true
+	}
+	_, ok := b.(SolidBrush)
+	return ok
 }
 
 // setupGPUMask uploads the active alpha mask to the GPU accelerator.
@@ -1951,22 +1973,13 @@ func (c *Context) applyClipToPaint() {
 	// Only needed on rasterAtlas (CPU dispatch). GPU uses hardware scissor + depth clip.
 	needsMask := !cs.IsRectOnly() && !AcceleratorCanRenderDirect()
 	if needsMask {
-		w := int(bounds.W + 0.5)
-		h := int(bounds.H + 0.5)
-		if w > 0 && h > 0 {
-			mask := make([]uint8, w*h)
-			originX := int(bounds.X)
-			originY := int(bounds.Y)
-			for py := 0; py < h; py++ {
-				for px := 0; px < w; px++ {
-					mask[py*w+px] = cs.Coverage(float64(originX+px)+0.5, float64(originY+py)+0.5)
-				}
-			}
-			c.paint.ClipMask = mask
-			c.paint.ClipMaskW = w
-			c.paint.ClipMaskH = h
-			c.paint.ClipMaskX = originX
-			c.paint.ClipMaskY = originY
+		mask := cs.RasterizedMask()
+		if len(mask.Pixels) > 0 {
+			c.paint.ClipMask = mask.Pixels
+			c.paint.ClipMaskW = mask.Width
+			c.paint.ClipMaskH = mask.Height
+			c.paint.ClipMaskX = mask.OriginX
+			c.paint.ClipMaskY = mask.OriginY
 		}
 	}
 

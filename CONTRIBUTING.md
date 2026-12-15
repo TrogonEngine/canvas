@@ -4,7 +4,7 @@ Thank you for your interest in contributing to **gg** — the enterprise-grade 2
 
 ## Requirements
 
-- **Go 1.25+** (required for iter.Seq, generics, and other modern features)
+- **Go** — a toolchain at or above the minimum in `go.mod` (see the README)
 - **golangci-lint** for code quality checks
 - **git** with conventional commits knowledge
 
@@ -143,8 +143,9 @@ test(path): add iterator edge case tests
 - **Tested:** Include tests for new functionality
 - **Documented:** Update the user-facing docs the change touches (README, package docs, examples).
 - **Don't edit `CHANGELOG.md`.** The maintainer writes the entry under `[Unreleased]` with your credit
-  (`(#123, by @you)`) when merging, so entries are written once and in one voice — and no two PRs conflict on the
-  same `[Unreleased]` section. Write the user-visible summary in your PR description instead.
+  (`(#123, by @you)`) — as a separate commit or at release preparation — so entries are written once and in one
+  voice and no two PRs conflict on the `[Unreleased]` section. Write the user-visible summary in your PR
+  description instead.
 - **Clean history:** Squash commits if needed
 - **CI passing:** All GitHub Actions checks must pass
 
