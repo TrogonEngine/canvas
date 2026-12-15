@@ -130,7 +130,8 @@ jobs:
         files: ./coverage.txt
         flags: unittests
         name: codecov-gg
-        fail_ci_if_error: true
+        # A coverage report that Codecov does not take says nothing about the code.
+        fail_ci_if_error: false
 
   # The go.mod `go` line is the promise to every importer, and this machine never
   # tests it (it builds with a newer toolchain). This job tests exactly that line.
