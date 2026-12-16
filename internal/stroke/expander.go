@@ -219,8 +219,8 @@ type StrokeExpander struct {
 	joinThresh float64
 
 	// hadInnerJoin is true if handleInnerJoin was called during the last Expand.
-	// When false, the expanded path has no inner-pivot V-shapes and can be
-	// rendered with NonZero fill rule (avoids StencilOperationInvert).
+	// When false, the expanded path has no inner-pivot V-shapes, where the
+	// outline crosses itself and only the NonZero fill rule fills it whole.
 	hadInnerJoin bool
 
 	// prevIsLine tracks whether the previous segment was a line (not a curve).
@@ -317,7 +317,7 @@ func (e *StrokeExpander) Expand(verbs []PathVerb, coords []float64) ([]PathVerb,
 
 // HadInnerJoin reports whether handleInnerJoin was called during the last Expand.
 // When false, all joins were skipped (smooth path) and the expansion produces
-// no inner-pivot V-shapes, making it safe to use NonZero fill rule.
+// no inner-pivot V-shapes, where the outline crosses itself.
 func (e *StrokeExpander) HadInnerJoin() bool {
 	return e.hadInnerJoin
 }

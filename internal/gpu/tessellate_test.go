@@ -512,7 +512,7 @@ var newStrokeExpander = stroke.NewStrokeExpander
 // produces a reasonable tessellation for a stroke-expanded polygon.
 //
 // Context: bug #347 — the convex fast-path incorrectly intercepts stroke-expanded
-// fills because it doesn't check fill rule. Stroke fills use EvenOdd, which
+// fills. The outline of a stroke can look convex while it crosses itself, so it
 // requires stencil-then-cover. This test verifies that FanTessellator handles
 // the specific geometry correctly:
 //   - ~396 point polygon with self-intersections (from inner join V-shapes)

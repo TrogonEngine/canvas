@@ -764,8 +764,7 @@ func TestRoundJoin_VShape(t *testing.T) {
 }
 
 // TestHadInnerJoin_SmoothRoundRect verifies that a round-rect path (with cubic
-// corner arcs) produces no inner-pivot V-shapes. HadInnerJoin must be false so
-// the GPU stencil path can use NonZero fill rule instead of StencilOperationInvert.
+// corner arcs) produces no inner-pivot V-shapes.
 // This is the regression test for issue #374 (thin round-rect strokes solid on AMD).
 func TestHadInnerJoin_SmoothRoundRect(t *testing.T) {
 	// Build a round-rect path with cubic bezier arcs matching DrawRoundedRectangle.
@@ -790,8 +789,7 @@ func TestHadInnerJoin_SmoothRoundRect(t *testing.T) {
 	verbs, _ := exp.Expand(path.verbs, path.coords)
 
 	if exp.HadInnerJoin() {
-		t.Error("smooth round-rect should have no inner-pivot V-shapes (HadInnerJoin=false); " +
-			"got HadInnerJoin=true, which would trigger EvenOdd+Invert stencil path")
+		t.Error("smooth round-rect should have no inner-pivot V-shapes (HadInnerJoin=false)")
 	}
 
 	// Verify the output has exactly 2 closed contours (outer + inner from finishClosed).
@@ -807,7 +805,7 @@ func TestHadInnerJoin_SmoothRoundRect(t *testing.T) {
 }
 
 // TestHadInnerJoin_SharpRectangle verifies that a sharp-cornered rectangle
-// sets HadInnerJoin=true, keeping EvenOdd fill rule for correct V-shape handling.
+// sets HadInnerJoin=true.
 func TestHadInnerJoin_SharpRectangle(t *testing.T) {
 	path := newSOAPath()
 	path.moveTo(10, 10)
@@ -827,7 +825,6 @@ func TestHadInnerJoin_SharpRectangle(t *testing.T) {
 
 // TestHadInnerJoin_ZeroRadiusRoundRect verifies that a round-rect with radius=0
 // (which degenerates to a sharp rectangle with no cubic arcs) sets HadInnerJoin=true.
-// This ensures the GPU stencil path falls back to EvenOdd for degenerate round-rects.
 func TestHadInnerJoin_ZeroRadiusRoundRect(t *testing.T) {
 	// radius=0 → DrawRoundedRectangle clamps to 0, producing pure LineTos with 90° corners.
 	const x, y, w, h = 10.0, 10.0, 100.0, 50.0

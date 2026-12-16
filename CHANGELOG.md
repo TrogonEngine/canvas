@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`Paint.DeviceLineWidth`**: the line width in device pixels, with the scale of the transform.
+
 ### Fixed
 
+- **Lines drawn by the GPU have no holes in their corners**: the outline of a stroke crosses itself at the inner side of a corner, and the GPU filled it with the even-odd rule, which left a small hole there. Both GPU pipelines fill it with the non-zero rule now, like the software renderer.
+- **Lines drawn by the GPU follow the transform**: under `Scale(2, 2)` a line was as thin as without it, with the GPU and with the shapes of `SDFAccelerator`. They use the width in device pixels now, like the software renderer.
 - **Hairline strokes: closed contours and the implicit origin are snapped correctly** (#578, by @dmitryzhvinklis; fixes #576): snapping a hairline path no longer rebuilds it with inserted `MoveTo` verbs, which at 0.9× scale left the top edge of a regular decagon open and drew a diagonal through its center. `snapHairlineCoords` now snaps axis-aligned edges in a copy of the coordinates, classifying each edge from the original coordinates; `Close` returns to the snapped subpath start; and a path that starts with `LineTo` gets an explicit `MoveTo(0,0)` so its implicit origin is snapped too.
 
 ## [0.52.10] - 2026-12-15

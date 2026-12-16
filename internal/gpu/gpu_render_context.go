@@ -898,7 +898,7 @@ func (rc *GPURenderContext) StrokeShape(target gg.GPURenderTarget, shape gg.Dete
 	rc.sceneStats.ShapeCount++
 
 	// Thin strokes fall back to geometric expansion regardless of strategy.
-	if paint.EffectiveLineWidth() < 2.0 {
+	if paint.DeviceLineWidth() < 2.0 {
 		return gg.ErrFallbackToCPU
 	}
 
@@ -1231,8 +1231,9 @@ func (rc *GPURenderContext) preTessellateFill(cmd *drawCommand) {
 		color = premulFillColorFromPaint(&cmd.paint)
 	}
 
-	// Convex fast-path (NonZero fill rule only).
-	if cmd.paint.FillRule != gg.FillRuleEvenOdd {
+	// Convex fast-path (NonZero fill rule only, and not for the outlines of
+	// strokes, which can look convex while they cross themselves, #347).
+	if cmd.kind != drawCmdStrokePath && cmd.paint.FillRule != gg.FillRuleEvenOdd {
 		if points, ok := extractConvexPolygon(cmd.path); ok {
 			cmd.convexPoints = points
 			// Store premul color in paint for later retrieval at flush time.
@@ -1260,7 +1261,7 @@ func (rc *GPURenderContext) preTessellateFill(cmd *drawCommand) {
 
 // preTessellateStroke expands stroke geometry and tessellates the result at draw
 // time. The expanded path replaces cmd.path (so CPU dispatch can use it via
-// SoftwareRenderer.Fill with EvenOdd). GPU data is stored in convexPoints or
+// SoftwareRenderer.Fill). GPU data is stored in convexPoints or
 // stencilCmd just like fills.
 func (rc *GPURenderContext) preTessellateStroke(cmd *drawCommand) {
 	if cmd.path == nil || cmd.path.NumVerbs() == 0 {
@@ -1270,7 +1271,7 @@ func (rc *GPURenderContext) preTessellateStroke(cmd *drawCommand) {
 	// Expand stroke to fill geometry.
 	strokeVerbs := convertPathVerbsToStroke(cmd.path.Verbs())
 	style := stroke.Stroke{
-		Width:      cmd.paint.EffectiveLineWidth(),
+		Width:      cmd.paint.DeviceLineWidth(),
 		Cap:        stroke.LineCap(cmd.paint.EffectiveLineCap()),
 		Join:       stroke.LineJoin(cmd.paint.EffectiveLineJoin()),
 		MiterLimit: cmd.paint.EffectiveMiterLimit(),
@@ -1289,7 +1290,11 @@ func (rc *GPURenderContext) preTessellateStroke(cmd *drawCommand) {
 	}
 	strokeResultToPath(rc.scratchStrokePath, outVerbs, outCoords)
 	cmd.path = rc.scratchStrokePath.Clone()
-	cmd.paint.FillRule = gg.FillRuleEvenOdd // stroke topology
+	// The outline goes around a line, and around a closed one twice in opposite
+	// directions, which leaves its middle empty. At the inner side of a corner it
+	// crosses itself in the same direction, where EvenOdd would leave a hole. The
+	// software renderer fills it the same way.
+	cmd.paint.FillRule = gg.FillRuleNonZero
 
 	// Tessellate the expanded fill path for GPU.
 	rc.preTessellateFill(cmd)
@@ -1385,7 +1390,7 @@ func (rc *GPURenderContext) dispatchDrawsToSoftware(pm *gg.Pixmap, sr *gg.Softwa
 			}
 
 		case drawCmdStrokePath:
-			// preTessellateStroke already expanded stroke → fill path with EvenOdd.
+			// preTessellateStroke already expanded stroke → fill path with NonZero.
 			// Use Fill (not Stroke) to avoid double expansion.
 			//
 			// Force RasterizerAnalytic: stroke expansion produces multi-contour

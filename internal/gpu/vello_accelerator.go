@@ -243,7 +243,7 @@ func (a *VelloAccelerator) StrokePath(target gg.GPURenderTarget, path *gg.Path, 
 	// Convert gg verbs to stroke verbs and expand to filled outline.
 	strokeVerbs := convertPathVerbsToStroke(path.Verbs())
 	style := stroke.Stroke{
-		Width:      paint.EffectiveLineWidth(),
+		Width:      paint.DeviceLineWidth(),
 		Cap:        stroke.LineCap(paint.EffectiveLineCap()),
 		Join:       stroke.LineJoin(paint.EffectiveLineJoin()),
 		MiterLimit: paint.EffectiveMiterLimit(),
@@ -258,12 +258,13 @@ func (a *VelloAccelerator) StrokePath(target gg.GPURenderTarget, path *gg.Path, 
 	fillPath := gg.NewPath()
 	strokeResultToPath(fillPath, outVerbs, outCoords)
 
-	// EvenOdd correctly handles both stroke topologies:
-	//   - Smooth paths: 2-contour ring, center toggled twice → empty.
-	//   - Sharp paths: V-shape intersections toggled twice → correctly hollow.
-	// Mirrors GPURenderContext.StrokePath. ADR-043, #369, #374.
+	// NonZero handles both stroke topologies:
+	//   - Closed paths: 2-contour ring of opposite directions → empty center.
+	//   - Sharp paths: the outline crosses itself at the inner side of a corner
+	//     in one direction → filled, where EvenOdd would leave a hole.
+	// Mirrors GPURenderContext.StrokePath and SoftwareRenderer.Stroke.
 	strokePaint := *paint
-	strokePaint.FillRule = gg.FillRuleEvenOdd
+	strokePaint.FillRule = gg.FillRuleNonZero
 	return a.FillPath(target, fillPath, &strokePaint)
 }
 
