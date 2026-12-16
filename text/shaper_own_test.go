@@ -646,7 +646,7 @@ func TestGSUB_SingleSubst(t *testing.T) {
 			{gid: 20, cluster: 2},
 		}
 
-		result := applySingleSubst(data, glyphs)
+		result := applySingleSubst(&otDecoded{}, data, glyphs)
 		if result[0].gid != 5 {
 			t.Errorf("glyph 0: gid=%d, want 5 (not covered)", result[0].gid)
 		}
@@ -679,7 +679,7 @@ func TestGSUB_SingleSubst(t *testing.T) {
 			{gid: 20, cluster: 1},
 			{gid: 30, cluster: 2},
 		}
-		result := applySingleSubst(data, glyphs)
+		result := applySingleSubst(&otDecoded{}, data, glyphs)
 		if result[0].gid != 100 {
 			t.Errorf("glyph 0: gid=%d, want 100", result[0].gid)
 		}
@@ -732,7 +732,7 @@ func TestGSUB_LigatureSubst(t *testing.T) {
 		{gid: 20, cluster: 3},
 	}
 
-	result := applyLigatureSubst(data, glyphs)
+	result := applyLigatureSubst(&otDecoded{}, data, glyphs)
 
 	// Expected: glyph 10+11 → 100, so [5, 100, 20]
 	if len(result) != 3 {

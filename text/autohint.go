@@ -282,7 +282,7 @@ func computeAdjustedAdvance(fontUnitAdvance int32, xScale16dot16 int32, metrics 
 // by -pp1x to account for the shifted left side bearing.
 func autoHintViaContours(outline *GlyphOutline, fontData []byte, font ParsedFont, ppem float64, hinting Hinting) bool {
 	// Parse raw contour points.
-	contours, err := ParseGlyfContours(fontData, outline.GID)
+	contours, err := parsedGlyfContours(font, fontData, outline.GID)
 	if err != nil || contours == nil {
 		return false // Not a simple TrueType glyph — use legacy path.
 	}

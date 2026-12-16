@@ -360,6 +360,7 @@ func (a *glyphMaskShelfAllocator) Reset() {
 type glyphMaskEntry struct {
 	key    GlyphMaskKey
 	region GlyphMaskRegion
+	empty  bool // a glyph without pixels, which is on no page
 
 	// LRU doubly-linked list pointers
 	prev *glyphMaskEntry
@@ -619,12 +620,31 @@ func (a *GlyphMaskAtlas) GetOrRasterize(
 		return GlyphMaskRegion{}, fmt.Errorf("text: glyph mask rasterization failed: %w", err)
 	}
 
-	// Empty glyph (e.g., space) — return zero region without storing
+	// Empty glyph (e.g., space): remember it, so that its outline is not
+	// extracted and hinted again on every draw.
 	if maskW <= 0 || maskH <= 0 {
+		a.putEmpty(key)
 		return GlyphMaskRegion{}, nil
 	}
 
 	return a.Put(key, mask, maskW, maskH, bearingX, bearingY)
+}
+
+// putEmpty caches a glyph without pixels. Get answers it with the zero region.
+// The entry takes part in the LRU list but uses no space on a page.
+func (a *GlyphMaskAtlas) putEmpty(key GlyphMaskKey) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if _, ok := a.lookup[key]; ok {
+		return
+	}
+	for len(a.lookup) >= a.config.MaxEntries {
+		a.evictTail()
+	}
+	entry := &glyphMaskEntry{key: key, empty: true, lastAccessFrame: a.currentFrame.Load()}
+	a.lookup[key] = entry
+	a.addToFront(entry)
 }
 
 // findOrCreatePage finds a page with space for the given dimensions, or creates a new one.
@@ -659,6 +679,9 @@ func (a *GlyphMaskAtlas) evictTail() {
 	pageIdx := entry.region.AtlasIndex
 	a.removeFromList(entry)
 	delete(a.lookup, entry.key)
+	if entry.empty {
+		return
+	}
 
 	if pageIdx >= 0 && pageIdx < len(a.pages) {
 		page := a.pages[pageIdx]
@@ -751,7 +774,7 @@ func (a *GlyphMaskAtlas) compact(currentFrame uint64) {
 
 		// Page is stale — remove all entries referencing it.
 		for key, entry := range a.lookup {
-			if entry.region.AtlasIndex == page.index {
+			if !entry.empty && entry.region.AtlasIndex == page.index {
 				a.removeFromList(entry)
 				delete(a.lookup, key)
 			}

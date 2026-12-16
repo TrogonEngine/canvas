@@ -21,6 +21,7 @@ type gposTable struct {
 	scripts  []otScript
 	features []otFeature
 	lookups  []otLookup
+	decoded  otDecoded
 }
 
 // parseGPOS parses the raw GPOS table data.
@@ -108,9 +109,9 @@ func (g *gposTable) applyExtensionLookup(lu *otLookup, glyphs []shapingGlyph, ad
 func (g *gposTable) applySubtable(lookupType uint16, data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
 	switch lookupType {
 	case 1:
-		applySinglePos(data, glyphs, adj)
+		applySinglePos(&g.decoded, data, glyphs, adj)
 	case 2:
-		applyPairPos(data, glyphs, adj)
+		applyPairPos(&g.decoded, data, glyphs, adj)
 	default:
 		// Types 3-8 (cursive, mark-to-base, mark-to-ligature, mark-to-mark,
 		// context, chaining context) not yet implemented.
@@ -120,7 +121,7 @@ func (g *gposTable) applySubtable(lookupType uint16, data []byte, glyphs []shapi
 // --- Lookup Type 1: Single Adjustment ---
 
 // applySinglePos applies single glyph position adjustment.
-func applySinglePos(data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
+func applySinglePos(dec *otDecoded, data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
 	if len(data) < 6 {
 		return
 	}
@@ -129,7 +130,7 @@ func applySinglePos(data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
 	if covOffset >= len(data) {
 		return
 	}
-	cov := parseCoverage(data[covOffset:])
+	cov := dec.coverage(data[covOffset:])
 	if cov == nil {
 		return
 	}
@@ -168,21 +169,21 @@ func applySinglePos(data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
 // --- Lookup Type 2: Pair Adjustment (Kerning) ---
 
 // applyPairPos applies pair positioning (kerning) to adjacent glyph pairs.
-func applyPairPos(data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
+func applyPairPos(dec *otDecoded, data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
 	if len(data) < 2 {
 		return
 	}
 	format := binary.BigEndian.Uint16(data[0:2])
 	switch format {
 	case 1:
-		applyPairPosFormat1(data, glyphs, adj)
+		applyPairPosFormat1(dec, data, glyphs, adj)
 	case 2:
-		applyPairPosFormat2(data, glyphs, adj)
+		applyPairPosFormat2(dec, data, glyphs, adj)
 	}
 }
 
 // applyPairPosFormat1 applies pair adjustment using specific glyph pairs.
-func applyPairPosFormat1(data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
+func applyPairPosFormat1(dec *otDecoded, data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
 	if len(data) < 10 {
 		return
 	}
@@ -193,7 +194,7 @@ func applyPairPosFormat1(data []byte, glyphs []shapingGlyph, adj []gposAdjustmen
 	if len(data) < 10+pairSetCount*2 || covOffset >= len(data) {
 		return
 	}
-	cov := parseCoverage(data[covOffset:])
+	cov := dec.coverage(data[covOffset:])
 	if cov == nil {
 		return
 	}
@@ -266,7 +267,7 @@ func searchPairSet(data []byte, count, recordSize int, secondGlyph uint16) int {
 }
 
 // applyPairPosFormat2 applies pair adjustment using glyph class pairs.
-func applyPairPosFormat2(data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
+func applyPairPosFormat2(dec *otDecoded, data []byte, glyphs []shapingGlyph, adj []gposAdjustment) {
 	if len(data) < 16 {
 		return
 	}
@@ -281,12 +282,12 @@ func applyPairPosFormat2(data []byte, glyphs []shapingGlyph, adj []gposAdjustmen
 	if covOffset >= len(data) || classDef1Offset >= len(data) || classDef2Offset >= len(data) {
 		return
 	}
-	cov := parseCoverage(data[covOffset:])
+	cov := dec.coverage(data[covOffset:])
 	if cov == nil {
 		return
 	}
-	cd1 := parseClassDef(data[classDef1Offset:])
-	cd2 := parseClassDef(data[classDef2Offset:])
+	cd1 := dec.classDef(data[classDef1Offset:])
+	cd2 := dec.classDef(data[classDef2Offset:])
 	if cd1 == nil || cd2 == nil {
 		return
 	}
