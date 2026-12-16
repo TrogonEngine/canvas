@@ -13,14 +13,14 @@ Part of the [GoGPU ecosystem](https://github.com/gogpu) — think Flutter or Qt,
 - **Draw 2D shapes** (circles, rectangles, paths) → `gg.Context`
 - **Render text** with font shaping → `cc.DrawString()`
 - **Generate images** programmatically → `gg.NewContext(w, h)`
-- **GPU-accelerated 2D** in a gogpu window → `ggcanvas.New()` + `import _ "github.com/gogpu/gg/gpu"`
+- **GPU-accelerated 2D** in a gogpu window → `ggcanvas.New()` + `import _ "github.com/trogonengine/canvas/gpu"`
 
 ## Quick Start
 
 ### Standalone (CPU, no window)
 
 ```go
-import "github.com/gogpu/gg"
+import "github.com/trogonengine/canvas"
 
 dc := gg.NewContext(800, 600)
 dc.SetRGB(1, 0, 0)
@@ -33,9 +33,9 @@ dc.SavePNG("circle.png")
 
 ```go
 import (
-    "github.com/gogpu/gg"
-    "github.com/gogpu/gg/integration/ggcanvas"
-    _ "github.com/gogpu/gg/gpu" // GPU SDF acceleration
+    "github.com/trogonengine/canvas"
+    "github.com/trogonengine/canvas/integration/ggcanvas"
+    _ "github.com/trogonengine/canvas/gpu" // GPU SDF acceleration
 )
 
 var canvas *ggcanvas.Canvas
@@ -53,7 +53,7 @@ app.OnDraw(func(dc *gogpu.Context) {
 })
 ```
 
-**Important:** Always add `_ "github.com/gogpu/gg/gpu"` blank import for GPU acceleration. Without it, gg uses CPU-only rasterization.
+**Important:** Always add `_ "github.com/trogonengine/canvas/gpu"` blank import for GPU acceleration. Without it, gg uses CPU-only rasterization.
 
 ## Key Packages
 

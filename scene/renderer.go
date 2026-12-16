@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/internal/parallel"
-	"github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/internal/parallel"
+	"github.com/trogonengine/canvas/text"
 )
 
 // tilePool manages pooled resources for per-tile rendering.

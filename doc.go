@@ -12,8 +12,8 @@
 // # Quick Start
 //
 //	import (
-//	    "github.com/gogpu/gg"
-//	    "github.com/gogpu/gg/text"
+//	    "github.com/trogonengine/canvas"
+//	    "github.com/trogonengine/canvas/text"
 //	)
 //
 //	dc := gg.NewContext(512, 512)

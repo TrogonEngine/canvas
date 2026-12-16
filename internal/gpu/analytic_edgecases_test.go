@@ -6,10 +6,10 @@
 package gpu
 
 import (
-	"github.com/gogpu/gg/internal/raster"
+	"github.com/trogonengine/canvas/internal/raster"
 	"testing"
 
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // =============================================================================

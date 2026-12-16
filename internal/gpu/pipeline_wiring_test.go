@@ -10,10 +10,10 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // readyShared returns a GPUShared with a usable noop device and deviceReady set,

@@ -7,7 +7,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 func TestRenderPathTriangle(t *testing.T) {

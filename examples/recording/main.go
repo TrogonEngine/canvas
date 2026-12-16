@@ -15,9 +15,9 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/recording"
-	_ "github.com/gogpu/gg/recording/backends/raster" // Built-in raster backend
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/recording"
+	_ "github.com/trogonengine/canvas/recording/backends/raster" // Built-in raster backend
 	// _ "github.com/gogpu/gg-pdf" // Uncomment for PDF export
 	// _ "github.com/gogpu/gg-svg" // Uncomment for SVG export
 )

@@ -6,9 +6,9 @@ import (
 	"errors"
 	"testing"
 
-	gg "github.com/gogpu/gg"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // Regression coverage for completion-aware command-buffer release in

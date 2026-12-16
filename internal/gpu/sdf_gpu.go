@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
 	"github.com/gogpu/gpucontext"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
 )
 
 // SDFAccelerator provides GPU-accelerated rendering using wgpu render

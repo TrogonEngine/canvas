@@ -2,7 +2,7 @@
 
 package gpu
 
-import "github.com/gogpu/gg"
+import gg "github.com/trogonengine/canvas"
 
 // convexityEpsilon is the tolerance for cross product comparisons.
 // Values below this threshold are treated as zero (collinear edges).

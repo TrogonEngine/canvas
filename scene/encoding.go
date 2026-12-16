@@ -6,8 +6,8 @@ import (
 	"image"
 	"math"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
 )
 
 // BlendMode represents a compositing blend mode.

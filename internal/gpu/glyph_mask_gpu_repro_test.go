@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // TestGlyphMaskGPURepro renders glyph-mask text through the REAL GPU pipeline

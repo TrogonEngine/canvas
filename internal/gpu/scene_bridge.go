@@ -6,8 +6,8 @@
 package gpu
 
 import (
-	"github.com/gogpu/gg/internal/raster"
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/internal/raster"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // scenePathAdapter wraps scene.Path to implement raster.PathLike.

@@ -8,7 +8,7 @@ import (
 
 	"github.com/gogpu/gpucontext"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // capsProvider is a DeviceProvider over a test device that reports the given downlevel capabilities, so the compute

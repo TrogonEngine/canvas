@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/internal/gpu"
-	"github.com/gogpu/gg/internal/raster"
-	"github.com/gogpu/gg/scene"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/internal/gpu"
+	"github.com/trogonengine/canvas/internal/raster"
+	"github.com/trogonengine/canvas/scene"
 )
 
 func TestCubicLeafDebug(t *testing.T) {

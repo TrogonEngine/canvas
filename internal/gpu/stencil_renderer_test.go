@@ -5,10 +5,10 @@ package gpu
 import (
 	"testing"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
-	"github.com/gogpu/wgpu/wgputest"
+	gg "github.com/trogonengine/canvas"
+	wgpu "github.com/trogonengine/gpu"
+	"github.com/trogonengine/gpu/wgputest"
 )
 
 // testSampleCount probes the device for 4x MSAA support, falling back to 1x.

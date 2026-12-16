@@ -1,7 +1,7 @@
 // Package scene provides blend mode integration with internal/blend package.
 package scene
 
-import "github.com/gogpu/gg/internal/blend"
+import "github.com/trogonengine/canvas/internal/blend"
 
 // ToInternalBlendMode converts scene.BlendMode to internal blend.BlendMode.
 // This provides the mapping between the scene graph blend modes and

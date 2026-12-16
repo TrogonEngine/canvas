@@ -15,12 +15,12 @@ import (
 	"math"
 	"sync"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/internal/gpu/tilecompute"
-	"github.com/gogpu/gg/internal/stroke"
 	"github.com/gogpu/gpucontext"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/internal/gpu/tilecompute"
+	"github.com/trogonengine/canvas/internal/stroke"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // VelloAccelerator provides GPU-accelerated scene rendering using the Vello-style

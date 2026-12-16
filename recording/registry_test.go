@@ -4,8 +4,8 @@ import (
 	"image"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
 )
 
 // mockBackend is a minimal backend implementation for testing.

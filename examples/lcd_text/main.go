@@ -9,11 +9,11 @@ import (
 	"log"
 	"os"
 
-	"github.com/gogpu/gg"
-	_ "github.com/gogpu/gg/gpu" // GPU accelerator: text goes through Tier 6 glyph mask
-	"github.com/gogpu/gg/integration/ggcanvas"
-	"github.com/gogpu/gg/text"
-	"github.com/gogpu/gogpu"
+	gg "github.com/trogonengine/canvas"
+	_ "github.com/trogonengine/canvas/gpu" // GPU accelerator: text goes through Tier 6 glyph mask
+	"github.com/trogonengine/canvas/integration/ggcanvas"
+	"github.com/trogonengine/canvas/text"
+	gogpu "github.com/trogonengine/platform"
 )
 
 func main() {

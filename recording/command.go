@@ -32,7 +32,7 @@
 //	r.Playback(pdfBackend)
 package recording
 
-import "github.com/gogpu/gg/text"
+import "github.com/trogonengine/canvas/text"
 
 // CommandType identifies the type of a command.
 // Each command type corresponds to a specific drawing operation.

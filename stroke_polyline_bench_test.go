@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // BenchmarkStrokeLongPolyline strokes a time series the way a chart does: one

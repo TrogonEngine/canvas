@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg"
-	_ "github.com/gogpu/gg/raster" // registers AdaptiveFiller (SparseStrips + TileCompute)
+	"github.com/trogonengine/canvas"
+	_ "github.com/trogonengine/canvas/raster" // registers AdaptiveFiller (SparseStrips + TileCompute)
 )
 
 // TestStrokeSineWave_AnalyticVsSparseStrips measures the rendering difference

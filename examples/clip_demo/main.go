@@ -29,12 +29,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/gogpu/gg"
-	_ "github.com/gogpu/gg/gpu" // Register GPU accelerator (SDF + MSDF text)
-	"github.com/gogpu/gg/integration/ggcanvas"
-	"github.com/gogpu/gg/text"
-	"github.com/gogpu/gogpu"
 	"github.com/gogpu/gpucontext"
+	"github.com/trogonengine/canvas"
+	_ "github.com/trogonengine/canvas/gpu" // Register GPU accelerator (SDF + MSDF text)
+	"github.com/trogonengine/canvas/integration/ggcanvas"
+	"github.com/trogonengine/canvas/text"
+	gogpu "github.com/trogonengine/platform"
 )
 
 func main() {

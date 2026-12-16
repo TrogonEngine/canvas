@@ -4,7 +4,7 @@ import (
 	"math"
 	"os"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // strokeHintPolicy is deliberately local to SVG lowering. Generic gg paths and

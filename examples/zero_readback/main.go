@@ -20,11 +20,11 @@ import (
 	"math"
 	"time"
 
-	"github.com/gogpu/gg"
-	_ "github.com/gogpu/gg/gpu"
-	"github.com/gogpu/gg/integration/ggcanvas"
-	"github.com/gogpu/gg/text"
-	"github.com/gogpu/gogpu"
+	gg "github.com/trogonengine/canvas"
+	_ "github.com/trogonengine/canvas/gpu"
+	"github.com/trogonengine/canvas/integration/ggcanvas"
+	"github.com/trogonengine/canvas/text"
+	gogpu "github.com/trogonengine/platform"
 )
 
 func main() {

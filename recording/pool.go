@@ -3,8 +3,8 @@ package recording
 import (
 	"image"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
 )
 
 // Note: PathRef, BrushRef, ImageRef, and InvalidRef are defined in command.go

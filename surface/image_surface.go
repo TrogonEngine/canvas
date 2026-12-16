@@ -9,7 +9,7 @@ import (
 	"image/draw"
 	"sync/atomic"
 
-	"github.com/gogpu/gg/internal/raster"
+	"github.com/trogonengine/canvas/internal/raster"
 )
 
 // ImageSurface is a CPU-based surface that renders to an *image.RGBA.

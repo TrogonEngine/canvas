@@ -2,7 +2,7 @@
 
 package gpu
 
-import "github.com/gogpu/gg"
+import gg "github.com/trogonengine/canvas"
 
 const (
 	// extremeSegmentThreshold is the estimated segment count above which

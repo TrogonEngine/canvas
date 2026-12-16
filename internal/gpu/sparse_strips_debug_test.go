@@ -7,9 +7,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/scene"
 
-	"github.com/gogpu/gg/internal/stroke"
+	"github.com/trogonengine/canvas/internal/stroke"
 )
 
 // pixelWinding holds the winding decomposition for a single pixel column.

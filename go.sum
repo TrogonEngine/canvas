@@ -6,10 +6,12 @@ github.com/gogpu/gpucontext v0.32.2 h1:TQ6a4nb1TMVeCe+vQuDqS4pwQ6cuoedPjh9+b8aUL
 github.com/gogpu/gpucontext v0.32.2/go.mod h1:4xHTf48Aqc/z0syWWt6JVPnKKacrlRrqrztDoDAXzJI=
 github.com/gogpu/gputypes v0.9.3 h1:bCkDm7S7acm7FdceoJi28PYSm5ybkicS2rVq2aBQ51Y=
 github.com/gogpu/gputypes v0.9.3/go.mod h1:/Y5SzXbo1TI9ILkulcS6B28NY/FinpbZQ9Zv1qffShA=
-github.com/gogpu/naga v0.22.9 h1:GPipJMMUwStsHiukLAhv8vEt2yTjO+RQiKvQWHLG0JI=
-github.com/gogpu/naga v0.22.9/go.mod h1:wy0IOnU7gUhtl90qiTKGVwcurS64zSzVdRMo5r9DC1M=
-github.com/gogpu/wgpu v0.35.9 h1:9ADqqFKoUgBkPzPGmHcQEyqiWRIawqSfCQcOhwNInxU=
-github.com/gogpu/wgpu v0.35.9/go.mod h1:7L/VvJE7NwLg2ITe1lR/jHm3a9osyaECMzoMpjlGnxQ=
+github.com/trogonengine/goffi v0.6.9-0.20261215015804-0008ff855f52 h1:URe3aXv43SZAIFoiXyU/Uf7Age4BpAE5ZMI7r7NT9fM=
+github.com/trogonengine/goffi v0.6.9-0.20261215015804-0008ff855f52/go.mod h1:AsD9egBMHyxyw3kzhBr1BKsmd+fgwitZ7tapj+pN/UM=
+github.com/trogonengine/gpu v0.0.0-20261215163406-431d74e736a7 h1:WCzyY5K79AqkI9r5Oo3AiyMLRI+JugBGzLIsxGZdu/I=
+github.com/trogonengine/gpu v0.0.0-20261215163406-431d74e736a7/go.mod h1:Pj7Dexy9I09aw+ruQSqXGadHXYmcgwVZCW+gNdPo0PE=
+github.com/trogonengine/shader v0.22.9-0.20261215015804-fb6441f0084b h1:J5eH6KITxpJz7QQZ7Gw84yCO3C0NNL8ADzKyQBNLP18=
+github.com/trogonengine/shader v0.22.9-0.20261215015804-fb6441f0084b/go.mod h1:tR5IY0cqL53eEB949soepbo3reE009/Xd/W7OEhY2cY=
 golang.org/x/image v0.45.0 h1:FMb1nTbH5H9vF55SriQHgFw5GnNL9Jg6L25BwXKzhB0=
 golang.org/x/image v0.45.0/go.mod h1:n62x/7RqlwXDvGsSU4u6IUTUf6KghUZ9Bt7cG/T9Fx4=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=

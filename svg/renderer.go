@@ -1,7 +1,7 @@
 package svg
 
 import (
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 	"image/color"
 )
 

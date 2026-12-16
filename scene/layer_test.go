@@ -4,8 +4,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/internal/blend"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/internal/blend"
 )
 
 // =============================================================================

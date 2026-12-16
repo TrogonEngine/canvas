@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/gogpu/gg/text/emoji"
+	"github.com/trogonengine/canvas/text/emoji"
 )
 
 func TestBitmapGlyphCache_NewAndSize(t *testing.T) {

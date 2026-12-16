@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // Embedded WGSL shader sources for stencil-then-cover rendering.

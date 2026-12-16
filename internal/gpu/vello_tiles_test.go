@@ -7,14 +7,14 @@ package gpu
 
 import (
 	"fmt"
-	"github.com/gogpu/gg/internal/raster"
+	"github.com/trogonengine/canvas/internal/raster"
 	"image/png"
 	"math"
 	"os"
 	"sort"
 	"testing"
 
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/scene"
 )
 
 func TestNewTileRasterizer(t *testing.T) {

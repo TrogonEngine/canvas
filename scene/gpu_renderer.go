@@ -3,8 +3,8 @@ package scene
 import (
 	"image"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
 )
 
 // GPUSceneRenderer provides GPU-accelerated scene rendering by decoding

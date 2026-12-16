@@ -13,9 +13,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gogpu/gg/internal/gpu/tilecompute"
-	"github.com/gogpu/gg/internal/raster"
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/internal/gpu/tilecompute"
+	"github.com/trogonengine/canvas/internal/raster"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // Vello sparse strips golden tests.

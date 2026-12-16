@@ -18,11 +18,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/integration/ggcanvas"
-	"github.com/gogpu/gg/text"
-	"github.com/gogpu/gogpu"
 	"github.com/gogpu/gpucontext"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/integration/ggcanvas"
+	"github.com/trogonengine/canvas/text"
+	gogpu "github.com/trogonengine/platform"
 )
 
 const (

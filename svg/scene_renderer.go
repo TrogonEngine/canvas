@@ -4,8 +4,8 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/scene"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // renderToSceneInternal is the shared implementation for retained rendering.

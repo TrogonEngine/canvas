@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/gogpu/gg/text"
+	"github.com/trogonengine/canvas/text"
 )
 
 func TestTextModeDefault(t *testing.T) {

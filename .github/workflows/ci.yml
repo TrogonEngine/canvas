@@ -373,8 +373,8 @@ jobs:
           fi
         }
 
-        check_dep "github.com/gogpu/wgpu" "gogpu/wgpu"
-        check_dep "github.com/gogpu/naga" "gogpu/naga"
+        check_dep "github.com/trogonengine/gpu" "gogpu/wgpu"
+        check_dep "github.com/trogonengine/shader" "gogpu/naga"
 
         [ $WARNINGS -gt 0 ] && echo "::warning::$WARNINGS ecosystem dep(s) outdated"
         exit 0
@@ -390,7 +390,7 @@ jobs:
 
     - name: Verify no forbidden dependencies
       run: |
-        FORBIDDEN="github.com/gogpu/gogpu github.com/gogpu/ui"
+        FORBIDDEN="github.com/trogonengine/platform github.com/trogonengine/ui"
         FOUND=0
         for m in $FORBIDDEN; do
           if go list -m all 2>/dev/null | grep -q "^$m "; then

@@ -11,8 +11,8 @@ import (
 	"math"
 	"sync"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
+	gg "github.com/trogonengine/canvas"
 )
 
 // Common errors returned by Canvas operations.

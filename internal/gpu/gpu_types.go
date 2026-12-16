@@ -3,8 +3,8 @@
 package gpu
 
 import (
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
+	gg "github.com/trogonengine/canvas"
 )
 
 // GPUTextureDrawCommand represents a GPU-to-GPU texture compositing command.

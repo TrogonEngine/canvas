@@ -11,9 +11,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/gogpu/gg/internal/clip"
-	"github.com/gogpu/gg/text"
 	"github.com/gogpu/gpucontext"
+	"github.com/trogonengine/canvas/internal/clip"
+	"github.com/trogonengine/canvas/text"
 )
 
 // Context is the main drawing context.

@@ -3,7 +3,7 @@ package text
 import (
 	"math"
 
-	"github.com/gogpu/gg/internal/raster"
+	"github.com/trogonengine/canvas/internal/raster"
 )
 
 // GlyphMaskRasterizer renders glyph outlines into R8 alpha masks using the

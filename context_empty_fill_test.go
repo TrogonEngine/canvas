@@ -3,7 +3,7 @@ package gg_test
 import (
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 func TestFillEmptyDimensions(t *testing.T) {

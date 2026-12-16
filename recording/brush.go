@@ -1,7 +1,7 @@
 package recording
 
 import (
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // Brush represents a fill/stroke style for recording commands.

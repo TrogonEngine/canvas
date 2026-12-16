@@ -62,14 +62,14 @@
 // backend package with a blank identifier to automatically register it:
 //
 //	import (
-//	    "github.com/gogpu/gg/recording"
+//	    "github.com/trogonengine/canvas/recording"
 //	    _ "github.com/gogpu/gg-pdf"  // Registers "pdf" backend
 //	    _ "github.com/gogpu/gg-svg"  // Registers "svg" backend
 //	)
 //
 // The built-in "raster" backend is always available via:
 //
-//	import _ "github.com/gogpu/gg/recording/backends/raster"
+//	import _ "github.com/trogonengine/canvas/recording/backends/raster"
 //
 // # Resource Management
 //

@@ -7,7 +7,7 @@ package gpu
 
 import (
 	"fmt"
-	"github.com/gogpu/gg/internal/raster"
+	"github.com/trogonengine/canvas/internal/raster"
 	"image"
 	"image/color"
 	"image/png"
@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // TestIdentifyProblematicTiles analyzes ALL tiles to find common characteristics

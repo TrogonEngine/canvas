@@ -1,7 +1,7 @@
 // Package blend provides color blending operations.
 package blend
 
-import "github.com/gogpu/gg"
+import gg "github.com/trogonengine/canvas"
 
 // Mode represents a blending mode.
 type Mode int

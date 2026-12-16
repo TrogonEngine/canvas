@@ -3,7 +3,7 @@ package gg
 import (
 	"math"
 
-	"github.com/gogpu/gg/internal/clip"
+	"github.com/trogonengine/canvas/internal/clip"
 )
 
 // Clip sets the current path as the clipping region and clears the path.

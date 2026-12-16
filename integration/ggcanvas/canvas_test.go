@@ -10,9 +10,9 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
 	"github.com/gogpu/gputypes"
+	gg "github.com/trogonengine/canvas"
 )
 
 // mockProvider implements gpucontext.DeviceProvider for testing.

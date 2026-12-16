@@ -19,9 +19,9 @@ import (
 	"math"
 	"time"
 
-	"github.com/gogpu/gg"
-	_ "github.com/gogpu/gg/gpu" // GPU acceleration for scene rendering
-	"github.com/gogpu/gg/scene"
+	gg "github.com/trogonengine/canvas"
+	_ "github.com/trogonengine/canvas/gpu" // GPU acceleration for scene rendering
+	"github.com/trogonengine/canvas/scene"
 )
 
 func main() {

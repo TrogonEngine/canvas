@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 //go:embed shaders/sdf_render.wgsl

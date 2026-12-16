@@ -9,9 +9,9 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // StencilRenderer manages GPU resources for stencil-then-cover path rendering.

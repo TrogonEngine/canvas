@@ -9,8 +9,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/internal/gpu/tilecompute"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/internal/gpu/tilecompute"
 )
 
 // TestVelloAccelerator_FillPathAccumulates verifies that FillPath accumulates

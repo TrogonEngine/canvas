@@ -8,7 +8,7 @@ package gpu
 import (
 	"testing"
 
-	"github.com/gogpu/gg"
+	gg "github.com/trogonengine/canvas"
 )
 
 // twoCirclePath appends two disjoint circles (cubic approximation) to p.

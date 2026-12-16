@@ -7,11 +7,11 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/gogpu/gg"
-	"github.com/gogpu/gg/text"
 	"github.com/gogpu/gpucontext"
 	"github.com/gogpu/gputypes"
-	"github.com/gogpu/wgpu"
+	gg "github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
+	wgpu "github.com/trogonengine/gpu"
 )
 
 // gpuRenderStrategy controls which GPU rendering tiers are available based on

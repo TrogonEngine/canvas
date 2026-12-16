@@ -8,8 +8,8 @@ package gpu
 import (
 	"testing"
 
-	"github.com/gogpu/gg"
 	"github.com/gogpu/gpucontext"
+	gg "github.com/trogonengine/canvas"
 )
 
 // --- QueueImageDraw ---

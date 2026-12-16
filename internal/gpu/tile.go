@@ -5,7 +5,7 @@ package gpu
 import (
 	"sync"
 
-	"github.com/gogpu/gg/scene"
+	"github.com/trogonengine/canvas/scene"
 )
 
 // TileSize is the width and height of a tile in pixels.
