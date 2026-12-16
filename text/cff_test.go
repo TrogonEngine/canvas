@@ -545,7 +545,7 @@ func TestOutlineExtractionCFF(t *testing.T) {
 	}
 }
 
-func TestOutlineCFF2UnsupportedAndNoOutline(t *testing.T) {
+func TestOutlineBrokenCFF2AndNoOutline(t *testing.T) {
 	base := syntheticCFFOTF()
 	tables, err := parseFontTables(base)
 	if err != nil {
@@ -553,7 +553,7 @@ func TestOutlineCFF2UnsupportedAndNoOutline(t *testing.T) {
 	}
 	f := &ownParsedFont{tables: map[string][]byte{"CFF2": {2, 0, 5, 0, 0}}, rawData: base, upem: 1000, numGlyphs: 2}
 	if _, err := NewOutlineExtractor().ExtractOutline(f, 1, 12); err == nil {
-		t.Fatal("expected contextual CFF2 unsupported error")
+		t.Fatal("a CFF2 table without CharStrings was accepted")
 	}
 	f = &ownParsedFont{tables: tables, rawData: base, upem: 1000, numGlyphs: 2}
 	delete(f.tables, "CFF ")
@@ -600,7 +600,7 @@ func TestCFFOutlineErrorBoundaries(t *testing.T) {
 		"invalid CFF": {upem: 1000, numGlyphs: 2, tables: map[string][]byte{"CFF ": {1}}},
 	} {
 		t.Run("extract "+name, func(t *testing.T) {
-			outline, err := extractor.extractCFF(font, 1, 16, 10)
+			outline, err := extractor.extractCFF(font, 1, 16, nil)
 			if name == "missing CFF" {
 				if err != nil || outline != nil {
 					t.Fatalf("outline=%#v err=%v, want nil nil", outline, err)

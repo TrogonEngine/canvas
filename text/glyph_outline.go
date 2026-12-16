@@ -391,6 +391,13 @@ func (e *OutlineExtractor) ExtractOutlineHintedVar(
 	// its normal hinting fallback) authoritative when variation coordinates
 	// are supplied to the unified API.
 	if _, hasGlyf := ownFont.tables["glyf"]; !hasGlyf {
+		if _, hasCFF2 := ownFont.tables["CFF2"]; hasCFF2 {
+			outline, err := e.extractCFF(ownFont, gid, size, variations)
+			if err == nil && outline != nil && hinting != HintingNone {
+				gridFitOutline(outline, hinting)
+			}
+			return outline, err
+		}
 		return e.ExtractOutlineHinted(parsedFont, gid, size, hinting)
 	}
 
@@ -647,11 +654,9 @@ func (e *OutlineExtractor) extractFromOwn(f *ownParsedFont, gid GlyphID, size fl
 	// TrueType glyf stays the first-choice path for fonts that contain it.
 	// Only dispatch to CFF when glyf is absent.
 	if _, hasGlyf := f.tables["glyf"]; !hasGlyf {
-		if _, hasCFF2 := f.tables["CFF2"]; hasCFF2 {
-			return nil, &FontError{Reason: "own parser: CFF2 outlines are unsupported"}
-		}
-		if _, hasCFF := f.tables["CFF "]; hasCFF {
-			return e.extractCFF(f, gid, size, advance)
+		_, hasCFF := f.tables["CFF "]
+		if _, hasCFF2 := f.tables["CFF2"]; hasCFF || hasCFF2 {
+			return e.extractCFF(f, gid, size, nil)
 		}
 		// Fonts without either supported outline table have no outline.
 		return nil, nil //nolint:nilnil // A missing optional outline is the existing empty-glyph contract.
@@ -708,21 +713,28 @@ func (e *OutlineExtractor) extractFromOwn(f *ownParsedFont, gid GlyphID, size fl
 	return outline, nil
 }
 
-func (e *OutlineExtractor) extractCFF(f *ownParsedFont, gid GlyphID, size, advance float64) (*GlyphOutline, error) {
+// extractCFF decodes a glyph of a CFF or CFF2 table. Only CFF2 has outlines
+// that vary; nil variations draw its default instance.
+func (e *OutlineExtractor) extractCFF(f *ownParsedFont, gid GlyphID, size float64, variations []FontVariation) (*GlyphOutline, error) {
 	cff, err := f.loadCFF()
 	if err != nil {
-		return nil, &FontError{Reason: fmt.Sprintf("own parser: CFF1 parse failed: %v", err)}
+		return nil, &FontError{Reason: fmt.Sprintf("own parser: CFF parse failed: %v", err)}
 	}
 	if cff == nil {
 		return nil, nil //nolint:nilnil // Lazy absence is represented as no drawable outline.
 	}
-	charstring, global, private, err := cff.glyph(uint16(gid))
-	if err != nil {
-		return nil, &FontError{Reason: fmt.Sprintf("own parser: CFF1 glyph %d: %v", gid, err)}
+	advance := f.GlyphAdvance(uint16(gid), size)
+	var coords []int16
+	if len(variations) != 0 {
+		advance = f.GlyphAdvanceVar(uint16(gid), size, variations)
+		f.loadFvar()
+		coords = normalizeCoords(f.fvarAxes, variations)
+		f.loadAvar()
+		f.avar.apply(coords)
 	}
-	decoded, err := decodeType2(charstring, private.localSubrs, global, private.nominalWidth)
+	decoded, err := cff.decode(uint16(gid), coords)
 	if err != nil {
-		return nil, &FontError{Reason: fmt.Sprintf("own parser: CFF1 glyph %d: %v", gid, err)}
+		return nil, &FontError{Reason: fmt.Sprintf("own parser: CFF glyph %d: %v", gid, err)}
 	}
 	scale := size / float64(f.upem)
 	segments := scaleCFFSegments(decoded.segments, scale)

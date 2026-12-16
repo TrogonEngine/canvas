@@ -120,7 +120,7 @@ type ownParsedFont struct {
 	avarOnce sync.Once
 	avar     *avarTable // nil if avar not present
 
-	// CFF1 outlines — parsed on first outline or bounds request. cffErr is
+	// CFF and CFF2 outlines — parsed on first outline or bounds request. cffErr is
 	// retained with the result so malformed-font failures are deterministic
 	// across callers and safe under concurrent extraction.
 	cffOnce sync.Once
@@ -173,7 +173,7 @@ func (f *ownParsedFont) GlyphAdvance(glyphIndex uint16, ppem float64) float64 {
 // Returns the glyph bounding box scaled from font units to pixels.
 //
 // Uses the glyf table for TrueType outlines and lazily executes CFF1 Type 2
-// charstrings when glyf is absent.
+// charstrings, or CFF2 ones at the default instance, when glyf is absent.
 func (f *ownParsedFont) GlyphBounds(glyphIndex uint16, ppem float64) Rect {
 	glyfData, ok := f.tables["glyf"]
 	if !ok {
@@ -232,18 +232,14 @@ func (f *ownParsedFont) GlyphBounds(glyphIndex uint16, ppem float64) Rect {
 }
 
 func (f *ownParsedFont) cffGlyphBounds(glyphIndex uint16, ppem float64) Rect {
-	if f.upem == 0 || f.tables["CFF "] == nil {
+	if f.upem == 0 {
 		return Rect{}
 	}
 	cff, err := f.loadCFF()
 	if err != nil || cff == nil {
 		return Rect{}
 	}
-	charstring, global, private, err := cff.glyph(glyphIndex)
-	if err != nil {
-		return Rect{}
-	}
-	decoded, err := decodeType2(charstring, private.localSubrs, global, private.nominalWidth)
+	decoded, err := cff.decode(glyphIndex, nil)
 	if err != nil || len(decoded.segments) == 0 {
 		return Rect{}
 	}
@@ -253,15 +249,19 @@ func (f *ownParsedFont) cffGlyphBounds(glyphIndex uint16, ppem float64) Rect {
 
 func (f *ownParsedFont) loadCFF() (*cffFont, error) {
 	f.cffOnce.Do(func() {
-		data, ok := f.tables["CFF "]
-		if !ok {
+		version := "CFF2"
+		if data, ok := f.tables["CFF2"]; ok {
+			f.cff, f.cffErr = parseCFF2(data)
+		} else if data, ok := f.tables["CFF "]; ok {
+			version = "CFF1"
+			f.cff, f.cffErr = parseCFF1(data)
+		} else {
 			return
 		}
-		f.cff, f.cffErr = parseCFF1(data)
 		if f.cffErr == nil && len(f.cff.charStrings) != f.numGlyphs {
 			charStringCount := len(f.cff.charStrings)
 			f.cff = nil
-			f.cffErr = fmt.Errorf("text: CFF1: CharStrings count %d does not match maxp glyph count %d", charStringCount, f.numGlyphs)
+			f.cffErr = fmt.Errorf("text: %s: CharStrings count %d does not match maxp glyph count %d", version, charStringCount, f.numGlyphs)
 		}
 	})
 	return f.cff, f.cffErr
@@ -302,6 +302,8 @@ func (f *ownParsedFont) GlyphAdvanceVar(glyphIndex uint16, ppem float64, variati
 
 	// Normalize variation coordinates.
 	coords := normalizeCoords(f.fvarAxes, variations)
+	f.loadAvar()
+	f.avar.apply(coords)
 
 	// Get HVAR delta (in font units).
 	delta := f.hvar.advanceDelta(glyphIndex, coords)

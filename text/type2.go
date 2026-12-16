@@ -34,10 +34,23 @@ type type2Frame struct {
 // decodeType2 executes one CFF1 Type 2 charstring in font units. The caller
 // supplies the local subroutines selected by the glyph's FD and the font-wide
 // global subroutines.
+func decodeType2(charstring []byte, localSubrs, globalSubrs [][]byte, nominalWidth float64) (type2Result, error) {
+	return runType2(charstring, localSubrs, globalSubrs, nominalWidth, nil)
+}
+
+// runType2 executes a charstring of either CFF version. A non-nil blend
+// selects the CFF2 dialect: a deeper stack, the vsindex and blend operators,
+// programs that stop at their last byte, and no widths, endchar, return,
+// arithmetic or storage operators.
 //
 //nolint:gocognit,gocyclo,cyclop,funlen,gocritic,maintidx,nestif,revive // One bounded interpreter keeps the shared Type 2 operand/call state explicit across operators.
-func decodeType2(charstring []byte, localSubrs, globalSubrs [][]byte, nominalWidth float64) (type2Result, error) {
+func runType2(charstring []byte, localSubrs, globalSubrs [][]byte, nominalWidth float64, blend *type2Blend) (type2Result, error) {
 	var result type2Result
+	cff2 := blend != nil
+	maxStack := type2MaxStack
+	if cff2 {
+		maxStack = cff2MaxStack
+	}
 	stack := make([]float64, 0, type2MaxStack)
 	transient := [32]float64{}
 	frames := []type2Frame{{code: charstring, subr: -1}}
@@ -45,7 +58,7 @@ func decodeType2(charstring []byte, localSubrs, globalSubrs [][]byte, nominalWid
 	activeGlobal := make(map[int]bool)
 	var x, y float64
 	stems := 0
-	widthSeen := false
+	widthSeen := cff2 // CFF2 charstrings hold no width
 	operations := 0
 
 	fail := func(format string, args ...any) (type2Result, error) {
@@ -128,6 +141,15 @@ func decodeType2(charstring []byte, localSubrs, globalSubrs [][]byte, nominalWid
 	for len(frames) != 0 {
 		fr := &frames[len(frames)-1]
 		if fr.pc >= len(fr.code) {
+			if cff2 {
+				if fr.isSubr && fr.isGlobal {
+					delete(activeGlobal, fr.subr)
+				} else if fr.isSubr {
+					delete(activeLocal, fr.subr)
+				}
+				frames = frames[:len(frames)-1]
+				continue
+			}
 			if fr.isSubr {
 				return fail("subroutine %d ended without return", fr.subr)
 			}
@@ -139,7 +161,7 @@ func decodeType2(charstring []byte, localSubrs, globalSubrs [][]byte, nominalWid
 			if err != nil {
 				return fail("at byte %d: %v", fr.pc, err)
 			}
-			if len(stack) >= type2MaxStack {
+			if len(stack) >= maxStack {
 				return fail("operand stack overflow")
 			}
 			stack = append(stack, v)
@@ -176,7 +198,29 @@ func decodeType2(charstring []byte, localSubrs, globalSubrs [][]byte, nominalWid
 			return nil
 		}
 		var err error
+		if cff2 && (op == 11 || op == 14 || op >= 1200 && op < 1234) {
+			return fail("at operator byte %d: operator %d is not in CFF2", fr.pc-1, op)
+		}
 		switch op {
+		case 15, 16: // vsindex, blend
+			if !cff2 {
+				err = fmt.Errorf("reserved or unsupported operator %d", op)
+				break
+			}
+			if err = need(1); err != nil {
+				break
+			}
+			var n int
+			if n, err = exactInt(stack[len(stack)-1], "operand"); err != nil {
+				break
+			}
+			stack = stack[:len(stack)-1]
+			if op == 15 {
+				err = blend.selectData(n)
+				clear()
+			} else {
+				stack, err = blend.apply(stack, n)
+			}
 		case 1, 3, 18, 23: // stem operators
 			setStemWidth()
 			if len(stack)%2 != 0 {
