@@ -60,7 +60,8 @@ func TestGlyphMaskAtlas_EmptyGlyphsAreOnNoPage(t *testing.T) {
 	if _, ok := atlas.Get(solid); ok {
 		t.Error("the glyph of a stale page is still cached")
 	}
-	if empty(2); calls != 2 {
+	empty(2)
+	if calls != 2 {
 		t.Errorf("%d rasterizations, want 2: resetting a page dropped an empty glyph", calls)
 	}
 }
