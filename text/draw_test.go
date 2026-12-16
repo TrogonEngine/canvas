@@ -549,6 +549,11 @@ func TestDrawGlyphsVariable_UsesHVARAdvance_405(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			face := source.Face(tc.size, WithVariations(variations...))
+			for _, r := range tc.text {
+				if source.Parsed().GlyphIndex(r) == 0 {
+					t.Skipf("font lacks a glyph for %q", r)
+				}
+			}
 
 			faceAdv := face.Advance(tc.text)
 			if faceAdv <= 0 {
@@ -574,10 +579,6 @@ func TestDrawGlyphsVariable_UsesHVARAdvance_405(t *testing.T) {
 				}
 			}
 		found:
-
-			if rightmostInk < 0 {
-				t.Skipf("font lacks glyphs for %q — no ink rendered", tc.text)
-			}
 
 			// The rightmost ink should be near startX + faceAdv.
 			// Allow tolerance for glyph overshoot (typically ≤3px at these sizes).

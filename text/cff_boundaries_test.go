@@ -233,7 +233,7 @@ func TestCFFOutlineIntegrationErrorPropagation(t *testing.T) {
 		numGlyphs: 2,
 		tables:    map[string][]byte{"CFF ": syntheticCFF1()},
 	}
-	if outline, err := extractor.extractCFF(valid, 9, 16, 10); err == nil || outline != nil {
+	if outline, err := extractor.extractCFF(valid, 9, 16, nil); err == nil || outline != nil {
 		t.Fatalf("out-of-range glyph: outline=%#v err=%v", outline, err)
 	}
 
@@ -244,7 +244,7 @@ func TestCFFOutlineIntegrationErrorPropagation(t *testing.T) {
 		numGlyphs: 2,
 		tables:    map[string][]byte{"CFF ": malformedType2},
 	}
-	if outline, err := extractor.extractCFF(invalidGlyph, 1, 16, 10); err == nil || outline != nil {
+	if outline, err := extractor.extractCFF(invalidGlyph, 1, 16, nil); err == nil || outline != nil {
 		t.Fatalf("malformed Type 2: outline=%#v err=%v", outline, err)
 	}
 

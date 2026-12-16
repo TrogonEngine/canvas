@@ -12,15 +12,18 @@ type cffPrivate struct {
 	localSubrs   [][]byte
 	defaultWidth float64
 	nominalWidth float64
+	vsIndex      int // CFF2: the variation data its charstrings start with
 }
 
-// cffFont contains only immutable data required to execute CFF1 glyphs.
+// cffFont contains only immutable data required to execute CFF glyphs.
 type cffFont struct {
 	charStrings [][]byte
 	globalSubrs [][]byte
 	private     cffPrivate
 	fdSelect    []uint16
 	fds         []cffPrivate
+	cff2        bool
+	variations  *itemVariationStore // CFF2 only, nil when nothing varies
 }
 
 //nolint:gocognit,gocyclo,cyclop,funlen,nestif // CFF parsing is a linear, bounded validation pipeline; splitting it would obscure offset ownership.
@@ -32,7 +35,7 @@ func parseCFF1(data []byte) (*cffFont, error) {
 		return fail("truncated header")
 	}
 	if data[0] != 1 {
-		return fail("unsupported major version %d (CFF2 is unsupported)", data[0])
+		return fail("unsupported major version %d", data[0])
 	}
 	hdrSize := int(data[2])
 	if hdrSize < 4 || hdrSize > len(data) {
@@ -156,16 +159,16 @@ func parseCFF1(data []byte) (*cffFont, error) {
 
 func (f *cffFont) glyph(gid uint16) ([]byte, [][]byte, cffPrivate, error) {
 	if int(gid) >= len(f.charStrings) {
-		return nil, nil, cffPrivate{}, fmt.Errorf("text: CFF1: glyph ID %d out of range", gid)
+		return nil, nil, cffPrivate{}, fmt.Errorf("text: CFF: glyph ID %d out of range", gid)
 	}
 	p := f.private
 	if len(f.fds) != 0 {
 		if int(gid) >= len(f.fdSelect) {
-			return nil, nil, cffPrivate{}, fmt.Errorf("text: CFF1: missing FD selection for glyph %d", gid)
+			return nil, nil, cffPrivate{}, fmt.Errorf("text: CFF: missing FD selection for glyph %d", gid)
 		}
 		fd := int(f.fdSelect[gid])
 		if fd < 0 || fd >= len(f.fds) {
-			return nil, nil, cffPrivate{}, fmt.Errorf("text: CFF1: FD %d out of range", fd)
+			return nil, nil, cffPrivate{}, fmt.Errorf("text: CFF: FD %d out of range", fd)
 		}
 		p = f.fds[fd]
 	}
@@ -176,8 +179,12 @@ func parseCFFIndex(data []byte, pos int, label string) ([][]byte, int, error) {
 	if pos < 0 || pos+2 > len(data) {
 		return nil, pos, fmt.Errorf("%s truncated count", label)
 	}
-	count := int(binary.BigEndian.Uint16(data[pos : pos+2]))
-	pos += 2
+	return parseCFFIndexData(data, pos+2, int(binary.BigEndian.Uint16(data[pos:pos+2])), label)
+}
+
+// parseCFFIndexData reads what follows the count of an INDEX: CFF1 counts
+// objects in 16 bits, CFF2 in 32.
+func parseCFFIndexData(data []byte, pos, count int, label string) ([][]byte, int, error) {
 	if count == 0 {
 		return nil, pos, nil
 	}
@@ -189,7 +196,7 @@ func parseCFFIndex(data []byte, pos int, label string) ([][]byte, int, error) {
 	if offSize < 1 || offSize > 4 {
 		return nil, pos, fmt.Errorf("%s invalid offSize %d", label, offSize)
 	}
-	if count > 65535 || count+1 > (len(data)-pos)/offSize {
+	if count > 65536 || count+1 > (len(data)-pos)/offSize {
 		return nil, pos, fmt.Errorf("%s truncated offsets", label)
 	}
 	offs := make([]uint32, count+1)
@@ -225,6 +232,10 @@ func parseCFFIndex(data []byte, pos int, label string) ([][]byte, int, error) {
 }
 
 func parseCFFDict(data []byte) (map[int][]float64, error) {
+	return parseCFFDictStack(data, type2MaxStack)
+}
+
+func parseCFFDictStack(data []byte, maxStack int) (map[int][]float64, error) {
 	out := make(map[int][]float64)
 	operands := make([]float64, 0, 16)
 	for pos := 0; pos < len(data); {
@@ -234,7 +245,7 @@ func parseCFFDict(data []byte) (map[int][]float64, error) {
 			if err != nil {
 				return nil, err
 			}
-			if len(operands) >= 48 {
+			if len(operands) >= maxStack {
 				return nil, fmt.Errorf("operand stack overflow")
 			}
 			operands = append(operands, v)

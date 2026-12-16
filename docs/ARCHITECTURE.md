@@ -345,7 +345,8 @@ and per-FD subroutines, behind `sync.Once`; `OutlineExtractor` keeps `glyf` as
 its first choice and otherwise executes bounded Type 2 charstrings into the
 existing cubic `GlyphOutline` representation before shared scaling and
 rasterization. Type 2 hint operators are consumed structurally but not
-executed; CFF2 outlines are explicitly unsupported.
+executed. CFF2 shares the interpreter: `cff2.go` parses its table and blends
+operands with the font's item variation store at the requested coordinates.
 
 ## HiDPI/Retina Device Scale
 
