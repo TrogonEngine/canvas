@@ -33,14 +33,14 @@ func parseCFF2(data []byte) (*cffFont, error) {
 		return fail("Top DICT: %v", err)
 	}
 	f := &cffFont{cff2: true}
-	if f.globalSubrs, _, err = parseCFF2Index(data, hdrSize+topSize, "Global Subrs INDEX"); err != nil {
+	if f.globalSubrs, err = parseCFF2Index(data, hdrSize+topSize, "Global Subrs INDEX"); err != nil {
 		return fail("%v", err)
 	}
 	charOff, err := dictOneInt(top, 17, true)
 	if err != nil {
 		return fail("CharStrings: %v", err)
 	}
-	if f.charStrings, _, err = parseCFF2Index(data, charOff, "CharStrings INDEX"); err != nil {
+	if f.charStrings, err = parseCFF2Index(data, charOff, "CharStrings INDEX"); err != nil {
 		return fail("%v", err)
 	}
 	if len(f.charStrings) == 0 {
@@ -72,7 +72,7 @@ func (f *cffFont) parseCFF2FDs(data []byte, top map[int][]float64) error {
 	if err != nil {
 		return fmt.Errorf("FDArray: %w", err)
 	}
-	dicts, _, err := parseCFF2Index(data, off, "FDArray INDEX")
+	dicts, err := parseCFF2Index(data, off, "FDArray INDEX")
 	if err != nil {
 		return err
 	}
@@ -136,19 +136,20 @@ func parseCFF2Private(data []byte, at []float64) (cffPrivate, error) {
 	if err != nil || rel > len(data)-off {
 		return p, fmt.Errorf("subrs offset outside table")
 	}
-	p.localSubrs, _, err = parseCFF2Index(data, off+rel, "Local Subrs INDEX")
+	p.localSubrs, err = parseCFF2Index(data, off+rel, "Local Subrs INDEX")
 	return p, err
 }
 
-func parseCFF2Index(data []byte, pos int, label string) ([][]byte, int, error) {
+func parseCFF2Index(data []byte, pos int, label string) ([][]byte, error) {
 	if pos < 0 || pos > len(data)-4 {
-		return nil, pos, fmt.Errorf("%s truncated count", label)
+		return nil, fmt.Errorf("%s truncated count", label)
 	}
 	count := binary.BigEndian.Uint32(data[pos:])
 	if uint64(count) > uint64(len(data)) {
-		return nil, pos, fmt.Errorf("%s truncated offsets", label)
+		return nil, fmt.Errorf("%s truncated offsets", label)
 	}
-	return parseCFFIndexData(data, pos+4, int(count), label)
+	objects, _, err := parseCFFIndexData(data, pos+4, int(count), label)
+	return objects, err
 }
 
 // parseCFF2FDSelect4 reads FDSelect format 4, format 3 with wider numbers,

@@ -1,6 +1,9 @@
 package text
 
-import "testing"
+import (
+	"bytes"
+	"testing"
+)
 
 func TestCFF2RefusesBadTables(t *testing.T) {
 	glyph := t2prog(1, byte(22))
@@ -12,7 +15,7 @@ func TestCFF2RefusesBadTables(t *testing.T) {
 			if data[i+5] == 12 {
 				n = 2
 			}
-			if string(data[i+5:i+5+n]) == string(op) {
+			if bytes.Equal(data[i+5:i+5+n], op) {
 				return data[i+1 : i+5]
 			}
 			i += n - 1

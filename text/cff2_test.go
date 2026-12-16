@@ -92,7 +92,7 @@ func points(t *testing.T, f *cffFont, gid uint16, coord int16) []OutlinePoint {
 	if err != nil {
 		t.Fatalf("glyph %d at %d: %v", gid, coord, err)
 	}
-	var out []OutlinePoint
+	out := make([]OutlinePoint, 0, len(r.segments))
 	for _, s := range r.segments {
 		out = append(out, s.Points[segPointCount(s.Op)-1])
 	}
