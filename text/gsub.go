@@ -21,7 +21,6 @@ type gsubTable struct {
 	scripts  []otScript
 	features []otFeature
 	lookups  []otLookup
-	decoded  otDecoded
 }
 
 // parseGSUB parses the raw GSUB table data.
@@ -41,7 +40,50 @@ func parseGSUB(data []byte) *gsubTable {
 	if int(hdr.lookupListOffset) < len(data) {
 		g.lookups = parseLookupList(data[hdr.lookupListOffset:])
 	}
+	prepareGSUBLookups(g.lookups)
 	return &g
+}
+
+// prepareGSUBLookups parses Coverage for every subtable once.
+func prepareGSUBLookups(lookups []otLookup) {
+	var dec otDecoded
+	for i := range lookups {
+		lookups[i].ready = dec.prepareGSUBLookup(&lookups[i])
+	}
+}
+
+func (dec *otDecoded) prepareGSUBLookup(lu *otLookup) []otSubtable {
+	out := make([]otSubtable, 0, len(lu.subtables))
+	for _, raw := range lu.subtables {
+		kind := lu.lookupType
+		data := raw
+		if kind == 7 {
+			var ok bool
+			kind, data, ok = unwrapOTExtension(raw)
+			if !ok {
+				continue
+			}
+		}
+		st, ok := dec.prepareGSUBSubtable(kind, data)
+		if !ok {
+			continue
+		}
+		out = append(out, st)
+	}
+	return out
+}
+
+func (dec *otDecoded) prepareGSUBSubtable(kind uint16, data []byte) (otSubtable, bool) {
+	switch kind {
+	case 1, 2, 3, 4:
+		cov, ok := dec.coverageAt(data, 6)
+		if !ok {
+			return otSubtable{}, false
+		}
+		return otSubtable{lookupType: kind, data: data, cov: cov}, true
+	default:
+		return otSubtable{}, false
+	}
 }
 
 // applyGSUB applies GSUB substitutions to a glyph buffer.
@@ -72,52 +114,24 @@ type shapingGlyph struct {
 }
 
 // applyLookup applies a single GSUB lookup to the glyph buffer.
+// Extension substitution (Type 7) is resolved when the lookup is prepared.
 func (g *gsubTable) applyLookup(lu *otLookup, glyphs []shapingGlyph) []shapingGlyph {
-	lookupType := lu.lookupType
-
-	// Extension substitution (Type 7) wraps another lookup type.
-	if lookupType == 7 {
-		return g.applyExtensionLookup(lu, glyphs)
-	}
-
-	for _, st := range lu.subtables {
-		glyphs = g.applySubtable(lookupType, st, glyphs)
+	for i := range lu.ready {
+		glyphs = applyPreparedSubst(&lu.ready[i], glyphs)
 	}
 	return glyphs
 }
 
-// applyExtensionLookup handles GSUB Lookup Type 7 (Extension Substitution).
-// Each subtable contains a pointer to the actual substitution subtable.
-func (g *gsubTable) applyExtensionLookup(lu *otLookup, glyphs []shapingGlyph) []shapingGlyph {
-	for _, st := range lu.subtables {
-		if len(st) < 8 {
-			continue
-		}
-		format := binary.BigEndian.Uint16(st[0:2])
-		if format != 1 {
-			continue
-		}
-		extType := binary.BigEndian.Uint16(st[2:4])
-		extOffset := binary.BigEndian.Uint32(st[4:8])
-		if int(extOffset) >= len(st) {
-			continue
-		}
-		glyphs = g.applySubtable(extType, st[extOffset:], glyphs)
-	}
-	return glyphs
-}
-
-// applySubtable dispatches to the correct substitution function.
-func (g *gsubTable) applySubtable(lookupType uint16, data []byte, glyphs []shapingGlyph) []shapingGlyph {
-	switch lookupType {
+func applyPreparedSubst(st *otSubtable, glyphs []shapingGlyph) []shapingGlyph {
+	switch st.lookupType {
 	case 1:
-		return applySingleSubst(&g.decoded, data, glyphs)
+		return applySingleSubst(st.data, st.cov, glyphs)
 	case 2:
-		return applyMultipleSubst(&g.decoded, data, glyphs)
+		return applyMultipleSubst(st.data, st.cov, glyphs)
 	case 3:
-		return applyAlternateSubst(&g.decoded, data, glyphs)
+		return applyAlternateSubst(st.data, st.cov, glyphs)
 	case 4:
-		return applyLigatureSubst(&g.decoded, data, glyphs)
+		return applyLigatureSubst(st.data, st.cov, glyphs)
 	default:
 		// Types 5, 6, 8 (contextual, chaining, reverse) not yet implemented.
 		return glyphs
@@ -127,19 +141,11 @@ func (g *gsubTable) applySubtable(lookupType uint16, data []byte, glyphs []shapi
 // --- Lookup Type 1: Single Substitution ---
 
 // applySingleSubst applies single substitution (one glyph → one glyph).
-func applySingleSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shapingGlyph {
-	if len(data) < 6 {
+func applySingleSubst(data []byte, cov otCoverage, glyphs []shapingGlyph) []shapingGlyph {
+	if len(data) < 6 || cov == nil {
 		return glyphs
 	}
 	format := binary.BigEndian.Uint16(data[0:2])
-	covOffset := int(binary.BigEndian.Uint16(data[2:4]))
-	if covOffset >= len(data) {
-		return glyphs
-	}
-	cov := dec.coverage(data[covOffset:])
-	if cov == nil {
-		return glyphs
-	}
 
 	switch format {
 	case 1:
@@ -169,20 +175,12 @@ func applySingleSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shap
 // --- Lookup Type 2: Multiple Substitution ---
 
 // applyMultipleSubst replaces one glyph with a sequence of glyphs.
-func applyMultipleSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shapingGlyph {
-	if len(data) < 6 {
+func applyMultipleSubst(data []byte, cov otCoverage, glyphs []shapingGlyph) []shapingGlyph {
+	if len(data) < 6 || cov == nil {
 		return glyphs
 	}
 	format := binary.BigEndian.Uint16(data[0:2])
 	if format != 1 {
-		return glyphs
-	}
-	covOffset := int(binary.BigEndian.Uint16(data[2:4]))
-	if covOffset >= len(data) {
-		return glyphs
-	}
-	cov := dec.coverage(data[covOffset:])
-	if cov == nil {
 		return glyphs
 	}
 	seqCount := int(binary.BigEndian.Uint16(data[4:6]))
@@ -229,20 +227,12 @@ func applyMultipleSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []sh
 // applyAlternateSubst replaces a glyph with an alternate form.
 // Always selects the first alternate (index 0). Full alternate selection
 // would require user-facing API to choose which alternate.
-func applyAlternateSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shapingGlyph {
-	if len(data) < 6 {
+func applyAlternateSubst(data []byte, cov otCoverage, glyphs []shapingGlyph) []shapingGlyph {
+	if len(data) < 6 || cov == nil {
 		return glyphs
 	}
 	format := binary.BigEndian.Uint16(data[0:2])
 	if format != 1 {
-		return glyphs
-	}
-	covOffset := int(binary.BigEndian.Uint16(data[2:4]))
-	if covOffset >= len(data) {
-		return glyphs
-	}
-	cov := dec.coverage(data[covOffset:])
-	if cov == nil {
 		return glyphs
 	}
 	altSetCount := int(binary.BigEndian.Uint16(data[4:6]))
@@ -276,20 +266,12 @@ func applyAlternateSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []s
 
 // applyLigatureSubst applies ligature substitution (many glyphs → one glyph).
 // For example, 'f' + 'i' → 'fi' ligature glyph.
-func applyLigatureSubst(dec *otDecoded, data []byte, glyphs []shapingGlyph) []shapingGlyph {
-	if len(data) < 6 {
+func applyLigatureSubst(data []byte, cov otCoverage, glyphs []shapingGlyph) []shapingGlyph {
+	if len(data) < 6 || cov == nil {
 		return glyphs
 	}
 	format := binary.BigEndian.Uint16(data[0:2])
 	if format != 1 {
-		return glyphs
-	}
-	covOffset := int(binary.BigEndian.Uint16(data[2:4]))
-	if covOffset >= len(data) {
-		return glyphs
-	}
-	cov := dec.coverage(data[covOffset:])
-	if cov == nil {
 		return glyphs
 	}
 	ligSetCount := int(binary.BigEndian.Uint16(data[4:6]))

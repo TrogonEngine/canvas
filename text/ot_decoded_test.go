@@ -56,7 +56,8 @@ func TestTruncatedLayoutTablesAreIgnored(t *testing.T) {
 	glyphs := []shapingGlyph{{gid: 5}}
 	// A single substitution whose Coverage table promises 9 glyphs.
 	subst := []byte{0, 1, 0, 6, 0, 1, 0, 1, 0, 9}
-	if got := applySingleSubst(&otDecoded{}, subst, glyphs); got[0].gid != 5 {
+	if st, ok := new(otDecoded).prepareGSUBSubtable(1, subst); ok {
+		got := applySingleSubst(st.data, st.cov, glyphs)
 		t.Errorf("a truncated substitution gave glyph %d, want 5 unchanged", got[0].gid)
 	}
 }
