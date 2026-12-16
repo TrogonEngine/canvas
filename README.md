@@ -2,7 +2,7 @@
 
 Draw shapes, paths, text, images and SVG in 2D from Go, without cgo. It renders on the CPU by default and on the GPU when you ask for it. The result goes to an image or a window.
 
-[Guide](https://trogonengine.github.io/guide/#canvas) · [All modules](https://trogonengine.github.io/#modules) · [Changelog](CHANGELOG.md) · Fork of [gogpu/gg](https://github.com/gogpu/gg)
+[Documentation](https://trogonengine.github.io/docs/canvas/) · [All modules](https://trogonengine.github.io/docs/#modules) · [Changelog](CHANGELOG.md) · Fork of [gogpu/gg](https://github.com/gogpu/gg)
 
 **Requirements:** Go 1.27 or newer
 
