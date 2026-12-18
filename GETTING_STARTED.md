@@ -6,6 +6,8 @@ Draw shapes, paths, text, images and SVG in 2D from Go, without cgo. It renders 
 
 ## Install
 
+In a new directory, run `go mod init example.com/drawing` first. Inside a Go module, run the following command.
+
 ```sh
 go get github.com/trogonengine/canvas@latest
 ```
@@ -14,39 +16,44 @@ The package name is `gg`.
 
 ## Draw a picture
 
+Save this program as `main.go`. It uses the Go Regular font bundled with `golang.org/x/image`, so it runs without a system font file.
+
 ```go
 package main
 
 import (
-    "github.com/trogonengine/canvas"
-    "github.com/trogonengine/canvas/text"
+	"log"
+
+	"github.com/trogonengine/canvas"
+	"github.com/trogonengine/canvas/text"
+	"golang.org/x/image/font/gofont/goregular"
 )
 
 func main() {
-    // Create drawing context
-    dc := gg.NewContext(512, 512)
-    defer dc.Close()
+	source, err := text.NewFontSource(goregular.TTF)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer source.Close()
 
-    dc.ClearWithColor(gg.White)
+	dc := gg.NewContext(512, 512)
+	defer dc.Close()
+	dc.ClearWithColor(gg.White)
+	dc.SetHexColor("#3498db")
+	dc.DrawCircle(256, 256, 128)
+	dc.Fill()
 
-    // Draw shapes
-    dc.SetHexColor("#3498db")
-    dc.DrawCircle(256, 256, 100)
-    dc.Fill()
+	dc.SetFont(source.Face(32))
+	dc.SetColor(gg.Black)
+	dc.DrawString("Hello, Trogon!", 156, 268)
 
-    // Render text
-    source, _ := text.NewFontSourceFromFile("arial.ttf")
-    defer source.Close()
-
-    dc.SetFont(source.Face(32))
-    dc.SetColor(gg.Black)
-    dc.DrawString("Hello, Trogon!", 180, 260)
-
-    dc.SavePNG("output.png")
+	if err := dc.SavePNG("output.png"); err != nil {
+		log.Fatal(err)
+	}
 }
 ```
 
-Point `NewFontSourceFromFile` at a font on your machine. The [text](https://github.com/TrogonEngine/text/tree/main/fonts) module has free ones.
+Run `go run .` and open `output.png`. To use a local font instead, replace `text.NewFontSource(goregular.TTF)` with `text.NewFontSourceFromFile("your-font.ttf")` and remove the `goregular` import. The [text](https://github.com/TrogonEngine/text/tree/main/fonts) module has free fonts.
 
 ## Draw on the GPU
 
