@@ -420,3 +420,26 @@ func BenchmarkMaskClipper_ApplyCoverage(b *testing.B) {
 		_ = mc.ApplyCoverage(50, 50, 128)
 	}
 }
+
+func TestMaskScratchIsReusedAndCleared(t *testing.T) {
+	path := newSOAPath().moveTo(1, 0).lineTo(7, 0).lineTo(7, 6).lineTo(1, 6).close()
+	for _, aa := range []bool{false, true} {
+		for _, rule := range []FillRule{FillRuleNonZero, FillRuleEvenOdd} {
+			measure := func(height float64) float64 {
+				return testing.AllocsPerRun(5, func() {
+					m, err := NewMaskClipperWithRule(path.verbs, path.coords, Rect{W: 8, H: height}, aa, rule)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if m.Coverage(3, 2) != 255 || m.Coverage(3, 7) != 0 {
+						t.Fatalf("stale row for aa=%v rule=%v", aa, rule)
+					}
+				})
+			}
+			small, large := measure(8), measure(512)
+			if large > small+2 {
+				t.Errorf("allocations scale with rows for aa=%v rule=%v: %.0f to %.0f", aa, rule, small, large)
+			}
+		}
+	}
+}

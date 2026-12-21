@@ -169,14 +169,17 @@ func (mc *MaskClipper) rasterizePath(verbs []PathVerb, coords []float64, antiAli
 		return
 	}
 
-	// Scanline rasterization
+	// Scratch belongs to one mask construction. Nothing is shared by callers
+	// or held by the completed mask.
+	row := rowScratch{crossings: make([]intersection, 0, len(edges)), spans: make([]span, 0, len(edges)/2)}
 	if antiAlias {
+		row.coverage = make([]uint16, mc.mask.Width())
 		for y := 0; y < mc.mask.Height(); y++ {
-			mc.rasterizeScanlineAA(edges, y)
+			mc.rasterizeScanlineAA(edges, y, &row)
 		}
 	} else {
 		for y := 0; y < mc.mask.Height(); y++ {
-			mc.rasterizeScanline(edges, y)
+			mc.rasterizeScanline(edges, y, &row)
 		}
 	}
 }
@@ -214,21 +217,28 @@ func (mc *MaskClipper) makeEdge(p0, p1 Point) edge {
 	return edge{x0: x0, y0: y0, x1: x1, y1: y1, dir: 1}
 }
 
+type rowScratch struct {
+	coverage  []uint16
+	crossings []intersection
+	spans     []span
+}
+
 // rasterizeScanlineAA fills a single scanline with anti-aliasing using 4x
 // Y-supersampling and fractional X-edge coverage. Each pixel is sampled at 4
 // sub-scanlines (y+0.125, y+0.375, y+0.625, y+0.875) and the coverage is
 // averaged. Edge pixels get fractional coverage based on the exact intersection.
-func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int) {
+func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int, row *rowScratch) {
 	width := mc.mask.Width()
 	// Accumulate coverage from 4 sub-scanlines (each contributes 0-255/4).
-	coverage := make([]uint16, width)
+	coverage := row.coverage
+	clear(coverage)
 
 	subOffsets := [4]float64{0.125, 0.375, 0.625, 0.875}
 	for _, off := range subOffsets {
 		scanY := float64(y) + off
 
 		// Find edge intersections at this sub-scanline.
-		intersections := make([]intersection, 0, len(edges))
+		intersections := row.crossings[:0]
 		for _, e := range edges {
 			if e.y0 <= scanY && scanY < e.y1 {
 				t := (scanY - e.y0) / (e.y1 - e.y0)
@@ -242,7 +252,7 @@ func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int) {
 		sortIntersections(intersections)
 
 		// Fill spans with fractional edge coverage.
-		for _, s := range spans(intersections, mc.rule) {
+		for _, s := range appendSpans(row.spans[:0], intersections, mc.rule) {
 			x1 := s.x1
 			x2 := s.x2
 
@@ -311,11 +321,11 @@ func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int) {
 }
 
 // rasterizeScanline fills a single scanline using the configured fill rule.
-func (mc *MaskClipper) rasterizeScanline(edges []edge, y int) {
+func (mc *MaskClipper) rasterizeScanline(edges []edge, y int, row *rowScratch) {
 	scanY := float64(y) + 0.5
 
 	// Find edges that intersect this scanline
-	intersections := make([]intersection, 0, len(edges))
+	intersections := row.crossings[:0]
 	for _, e := range edges {
 		if e.y0 <= scanY && scanY < e.y1 {
 			// Compute x intersection
@@ -332,7 +342,7 @@ func (mc *MaskClipper) rasterizeScanline(edges []edge, y int) {
 	// Sort intersections
 	sortIntersections(intersections)
 
-	for _, s := range spans(intersections, mc.rule) {
+	for _, s := range appendSpans(row.spans[:0], intersections, mc.rule) {
 		x1 := s.x1
 		x2 := s.x2
 
@@ -475,8 +485,7 @@ func sortFloats(values []float64) {
 	}
 }
 
-func spans(intersections []intersection, rule FillRule) []span {
-	result := make([]span, 0, len(intersections)/2)
+func appendSpans(result []span, intersections []intersection, rule FillRule) []span {
 	if rule == FillRuleEvenOdd {
 		for i := 0; i+1 < len(intersections); i += 2 {
 			result = append(result, span{x1: intersections[i].x, x2: intersections[i+1].x})
