@@ -2,7 +2,10 @@
 
 package gpu
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // groupKinds returns the kinds of draws in each group that
 // buildScissorGroupsFromDraws makes of draws queued under one clip.
@@ -24,7 +27,8 @@ func groupKinds(kinds ...drawCommandKind) []int {
 	}
 	groups := rc.buildScissorGroupsFromDraws()
 	sizes := make([]int, len(groups))
-	for i, g := range groups {
+	for i := range groups {
+		g := &groups[i]
 		sizes[i] = len(g.GPUTextureCommands) + len(g.ImageCommands) + len(g.TextBatches) + len(g.GlyphMaskBatches)
 	}
 	return sizes
@@ -55,5 +59,16 @@ func TestGPUTextureKeepsQueueOrder(t *testing.T) {
 				t.Errorf("groups = %d %v, want %d", len(got), got, tt.want)
 			}
 		})
+	}
+}
+
+// Each return to a lower draw tier must start a new group, including
+// after the first split. Adjacent textures can still share the group.
+func TestGPUTextureRepeatedTierChanges(t *testing.T) {
+	got := groupKinds(drawCmdText, drawCmdGPUTexture, drawCmdGPUTexture,
+		drawCmdImage, drawCmdGPUTexture, drawCmdGlyphMaskText, drawCmdGPUTexture)
+	want := []int{1, 2, 3, 1}
+	if !slices.Equal(got, want) {
+		t.Fatalf("draws per group = %v, want %v", got, want)
 	}
 }
