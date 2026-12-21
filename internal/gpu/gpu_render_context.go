@@ -1140,12 +1140,23 @@ func (rc *GPURenderContext) buildScissorGroupsFromDraws() []ScissorGroup {
 
 	var groups []ScissorGroup
 	groupStart := 0
+	var order textureOrder
+	order.add(rc.pendingDraws[0].kind)
 
 	for i := 1; i <= len(rc.pendingDraws); i++ {
-		// Detect clip boundary: either end-of-slice or clip changed.
+		// Detect clip boundary: either end-of-slice or clip changed. A GPU
+		// texture also ends a group where the group's tier order would
+		// otherwise draw it out of the order it was queued in.
 		clipChanged := i < len(rc.pendingDraws) &&
-			!drawClipEqual(&rc.pendingDraws[i], &rc.pendingDraws[groupStart])
+			(!drawClipEqual(&rc.pendingDraws[i], &rc.pendingDraws[groupStart]) ||
+				order.breaks(rc.pendingDraws[i].kind))
 		atEnd := i == len(rc.pendingDraws)
+		if i < len(rc.pendingDraws) {
+			if clipChanged {
+				order = textureOrder{}
+			}
+			order.add(rc.pendingDraws[i].kind)
+		}
 
 		if clipChanged || atEnd {
 			end := i
@@ -1162,6 +1173,37 @@ func (rc *GPURenderContext) buildScissorGroupsFromDraws() []ScissorGroup {
 	}
 
 	return groups
+}
+
+// textureOrder keeps GPU textures in the order they were queued in a scissor
+// group. A group draws its commands by tier (recordGroupDraws): shapes, paths
+// and images before GPU textures, text after them. A texture queued after
+// text, or a shape, path or image queued after a texture, would then be drawn
+// in the wrong order, so it starts a new group.
+type textureOrder struct {
+	texture bool // the group has a GPU texture
+	text    bool // the group has text, which a group draws after textures
+}
+
+// breaks reports whether a draw of kind k, queued next, must start a group.
+func (o *textureOrder) breaks(k drawCommandKind) bool {
+	switch k {
+	case drawCmdGPUTexture:
+		return o.text
+	case drawCmdFillShape, drawCmdStrokeShape, drawCmdFillPath, drawCmdStrokePath, drawCmdImage:
+		return o.texture
+	default:
+		return false
+	}
+}
+
+func (o *textureOrder) add(k drawCommandKind) {
+	switch k {
+	case drawCmdGPUTexture:
+		o.texture = true
+	case drawCmdText, drawCmdGlyphMaskText:
+		o.text = true
+	}
 }
 
 // drawsToScissorGroup converts a slice of same-clip drawCommands into a single

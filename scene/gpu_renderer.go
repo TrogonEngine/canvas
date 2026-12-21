@@ -266,7 +266,14 @@ func (r *GPUSceneRenderer) resolveImage(scene *Scene, imageIndex uint32, transfo
 		return
 	}
 	img := images[imageIndex]
-	if img == nil || img.Width <= 0 || img.Height <= 0 || len(img.Data) < img.Width*img.Height*4 {
+	if img == nil || img.Width <= 0 || img.Height <= 0 {
+		return
+	}
+	if !img.Texture.IsNil() {
+		r.drawTexture(img, transform)
+		return
+	}
+	if len(img.Data) < img.Width*img.Height*4 {
 		return
 	}
 
@@ -292,6 +299,21 @@ func (r *GPUSceneRenderer) resolveImage(scene *Scene, imageIndex uint32, transfo
 		DstWidth:  dstW,
 		DstHeight: dstH,
 	})
+}
+
+// drawTexture draws an image whose pixels are in a GPU texture. The image's
+// transform applies on top of the context's, so a texture of w × h pixels
+// drawn with a scale of 1/DeviceScale covers exactly w × h pixels of the
+// target, and is not resampled when it lands on whole pixels.
+func (r *GPUSceneRenderer) drawTexture(img *Image, transform Affine) {
+	dc := r.dc
+	m := dc.GetTransform()
+	dc.SetTransform(m.Multiply(gg.Matrix{
+		A: float64(transform.A), B: float64(transform.B), C: float64(transform.C),
+		D: float64(transform.D), E: float64(transform.E), F: float64(transform.F),
+	}))
+	dc.DrawGPUTexture(img.Texture, 0, 0, img.Width, img.Height)
+	dc.SetTransform(m)
 }
 
 // applySceneBrush sets the gg.Context color from a scene.Brush.

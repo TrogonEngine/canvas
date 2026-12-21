@@ -1,6 +1,10 @@
 package scene
 
-import "github.com/trogonengine/canvas/text"
+import (
+	"github.com/gogpu/gpucontext"
+
+	"github.com/trogonengine/canvas/text"
+)
 
 // Scene is the main retained mode container for accumulating drawing operations.
 // It builds an Encoding that can be efficiently rendered or cached.
@@ -776,6 +780,19 @@ type Image struct {
 	// Data holds the pixel data (RGBA format)
 	// This will be populated during integration phase
 	Data []byte
+
+	// Texture, when set, holds the pixels on the GPU instead of Data: a
+	// texture of Width × Height pixels that a renderer on the same device
+	// samples directly. Only [GPUSceneRenderer] draws it, axis-aligned; a
+	// renderer without that device leaves it out. The texture must stay
+	// valid as long as a scene that draws it can be rendered.
+	Texture gpucontext.TextureView
+}
+
+// NewTextureImage returns an image whose width × height pixels are in a GPU
+// texture. See [Image.Texture].
+func NewTextureImage(view gpucontext.TextureView, width, height int) *Image {
+	return &Image{Width: width, Height: height, Texture: view}
 }
 
 // NewImage creates a new image with the given dimensions.
