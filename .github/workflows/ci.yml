@@ -18,12 +18,17 @@ env:
   GOTOOLCHAIN: local
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
   pull_request:
     branches:
       - main
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -35,8 +40,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        # macos-latest is paused since 2026-12-15: GitHub has too few macOS machines,
-        # and most jobs ended without getting one. Add it back here to turn it on.
         os: [ubuntu-latest, windows-latest]
 
     steps:
@@ -73,9 +76,8 @@ jobs:
       id-token: write  # Required for Codecov OIDC token
     strategy:
       matrix:
-        # macos-latest is paused since 2026-12-15: GitHub has too few macOS machines,
-        # and most jobs ended without getting one. Add it back here to turn it on.
-        os: [ubuntu-latest, windows-latest]
+        # Build and test on the same Mac to avoid a second runner request.
+        os: [ubuntu-latest, windows-latest, macos-26]
         # The stable alias follows the newest Go release (the window);
         # test-minimum below tests the floor from go.mod.
         go-version: [stable]
@@ -92,6 +94,14 @@ jobs:
 
     - name: Download dependencies
       run: go mod download
+
+    - name: Build all packages, examples and demo on macOS
+      if: runner.os == 'macOS'
+      run: |
+        go mod verify
+        go build ./...
+        go build ./examples/...
+        go build ./cmd/ggdemo
 
     - name: Run go vet
       if: matrix.os == 'ubuntu-latest'
