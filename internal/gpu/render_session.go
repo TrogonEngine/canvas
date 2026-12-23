@@ -410,15 +410,26 @@ func (s *GPURenderSession) BeginFrame() {
 	// ADR-056: release resources deferred from shared-encoder frames.
 	// By frame boundary, gogpu has submitted the shared encoder and VSync
 	// guarantees GPU completion. Safe to release now.
+	s.releaseDeferredFrameResources()
+
+	s.frameRendered = false
+	s.lastView = nil
+}
+
+// releaseDeferredFrameResources releases resources deferred from
+// shared-encoder frames (ADR-056): per-frame bind groups and per-call
+// depth-clip buffers whose release was postponed because the caller's
+// encoder is submitted after the render call returns. Callers must be at a
+// frame boundary where the previous frame's submission has completed
+// (VSync or the equivalent present barrier); releasing mid-frame would
+// destroy resources still referenced by an in-flight command buffer.
+func (s *GPURenderSession) releaseDeferredFrameResources() {
 	s.releasePendingBindGroups()
 	for _, dcr := range s.pendingDepthClipRelease {
 		dcr.Release()
 	}
 	clear(s.pendingDepthClipRelease)
 	s.pendingDepthClipRelease = s.pendingDepthClipRelease[:0]
-
-	s.frameRendered = false
-	s.lastView = nil
 }
 
 // SetFrameState sets the per-context frame tracking state before a render pass.
@@ -1009,6 +1020,20 @@ func (s *GPURenderSession) RenderFrameGrouped(target gg.GPURenderTarget, groups 
 	return s.encodeSubmitSurfaceGrouped(activeView, w, h, grpRes, baseLayerRes)
 }
 
+// releaseStencilBufPool destroys the pooled stencil-cover buffers and clears
+// the pool backing array. Pool slots can be nil: the pool grows to the path
+// count before the first entry is built, so a failed buildStencilResourcesBatch
+// leaves nil entries behind.
+func (s *GPURenderSession) releaseStencilBufPool() {
+	for _, b := range s.stencilBufPool {
+		if b != nil {
+			b.destroy()
+		}
+	}
+	clear(s.stencilBufPool)
+	s.stencilBufPool = s.stencilBufPool[:0]
+}
+
 // releaseDepthClipResources frees per-group owned depth clip buffers.
 // releasePendingBindGroups frees bind groups that were deferred during
 // multi-pass rendering. Called after command buffer submit or at frame end.
@@ -1018,6 +1043,11 @@ func (s *GPURenderSession) releasePendingBindGroups() {
 			bg.Release()
 		}
 	}
+	// Drop the released pointers from the backing array too: a bare [:0]
+	// reslice left them reachable behind the length (P3-GPU-054), the same
+	// stale-backing discipline as prevCmdBufs (drainCompleted) and
+	// pendingDepthClipRelease (releaseDeferredFrameResources).
+	clear(s.pendingBindGroupRelease)
 	s.pendingBindGroupRelease = s.pendingBindGroupRelease[:0]
 }
 
@@ -1309,10 +1339,7 @@ func (s *GPURenderSession) destroyPersistentBuffers() { //nolint:gocyclo,cyclop,
 		s.depthClipPipeline.Destroy()
 		s.depthClipPipeline = nil
 	}
-	for _, b := range s.stencilBufPool {
-		b.destroy()
-	}
-	s.stencilBufPool = s.stencilBufPool[:0]
+	s.releaseStencilBufPool()
 
 	// Clip bind group pool.
 	for i, bg := range s.clipBindPool {

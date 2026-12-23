@@ -478,3 +478,97 @@ func assertDrainFailureRetained(t *testing.T, s *GPURenderSession, msaaBefore *w
 		t.Fatalf("texture size changed on failed drain: %dx%d", s.textures.width, s.textures.height)
 	}
 }
+
+// TestBeginFrameReleasesDeferredResources proves the ADR-056 release half is
+// wired into the per-context frame boundary. Shared-encoder frames (gogpu/ui,
+// and ggcanvas with a borrowed encoder) cannot release per-frame bind groups or
+// per-call depth-clip buffers when the render call returns — the caller's
+// encoder is submitted afterwards — so they defer them to the next frame
+// boundary. TestBeginFrameDrainsCompleted pins only the command-buffer drain;
+// without this hook the deferred slices grew by one frame's entries per frame
+// on every shared-encoder path, because GPURenderContext.BeginFrame called
+// drainCompleted alone.
+func TestBeginFrameReleasesDeferredResources(t *testing.T) {
+	device, queue, cleanup := createNoopDevice(t)
+	defer cleanup()
+	s := NewGPURenderSession(device, queue, 1)
+	defer s.Destroy()
+
+	dcr := &DepthClipResources{
+		owned:    true,
+		vertBuf:  createNoopBuffer(t, device, 256, gputypes.BufferUsageVertex, false),
+		coverBuf: createNoopBuffer(t, device, 256, gputypes.BufferUsageVertex, false),
+	}
+	// A zero-value BindGroup has no HAL impl and Release is a documented no-op;
+	// it still occupies the deferred slice so the clearing is observable.
+	bg := &wgpu.BindGroup{}
+	s.pendingBindGroupRelease = append(s.pendingBindGroupRelease, bg)
+	s.pendingDepthClipRelease = append(s.pendingDepthClipRelease, dcr)
+
+	rc := &GPURenderContext{session: s}
+	rc.BeginFrame()
+
+	if len(s.pendingBindGroupRelease) != 0 {
+		t.Fatalf("pendingBindGroupRelease retained %d entries after BeginFrame", len(s.pendingBindGroupRelease))
+	}
+	if len(s.pendingDepthClipRelease) != 0 {
+		t.Fatalf("pendingDepthClipRelease retained %d entries after BeginFrame", len(s.pendingDepthClipRelease))
+	}
+	assertNoStalePointerBacking(t, "pendingBindGroupRelease", s.pendingBindGroupRelease)
+	assertNoStalePointerBacking(t, "pendingDepthClipRelease", s.pendingDepthClipRelease)
+	if dcr.vertBuf != nil || dcr.coverBuf != nil {
+		t.Fatalf("owned depth-clip buffers not released at the frame boundary: vert=%v cover=%v", dcr.vertBuf, dcr.coverBuf)
+	}
+}
+
+// assertNoStalePointerBacking asserts that no released pointer survives in the
+// backing array behind the logical length of a cleaned-up slice (P3-GPU-054):
+// a bare [:0] reslice keeps the entries reachable from the array.
+func assertNoStalePointerBacking[T any](t *testing.T, name string, slice []*T) {
+	t.Helper()
+	tail := slice[:cap(slice)]
+	for i := len(slice); i < len(tail); i++ {
+		if tail[i] != nil {
+			t.Fatalf("%s: stale pointer behind length at backing index %d", name, i)
+		}
+	}
+}
+
+// TestReleasePendingBindGroupsClearsBacking pins P3-GPU-054: the deferred
+// bind-group release drops the released pointers from the backing array too,
+// not only from the length. Before the fix the slice kept the largest frame's
+// capacity with the released *wgpu.BindGroup pointers still reachable.
+func TestReleasePendingBindGroupsClearsBacking(t *testing.T) {
+	device, queue, cleanup := createNoopDevice(t)
+	defer cleanup()
+	s := NewGPURenderSession(device, queue, 1)
+	defer s.Destroy()
+
+	// A zero-value BindGroup has no HAL impl and Release is a documented no-op;
+	// it still occupies the slice so the clearing is observable.
+	s.pendingBindGroupRelease = append(s.pendingBindGroupRelease, &wgpu.BindGroup{}, &wgpu.BindGroup{})
+	s.releasePendingBindGroups()
+
+	if len(s.pendingBindGroupRelease) != 0 {
+		t.Fatalf("pendingBindGroupRelease retained %d entries", len(s.pendingBindGroupRelease))
+	}
+	assertNoStalePointerBacking(t, "pendingBindGroupRelease", s.pendingBindGroupRelease)
+}
+
+// TestDestroyStencilPoolSkipsNilAndClearsBacking pins the paired cleanup in
+// destroyPersistentBuffers: a pool slot left nil by a failed
+// buildStencilResourcesBatch must not panic on Destroy, and the backing array
+// is cleared behind the length.
+func TestDestroyStencilPoolSkipsNilAndClearsBacking(t *testing.T) {
+	device, queue, cleanup := createNoopDevice(t)
+	defer cleanup()
+	s := NewGPURenderSession(device, queue, 1)
+	s.stencilBufPool = append(s.stencilBufPool, nil, &stencilCoverBuffers{})
+
+	s.Destroy()
+
+	if len(s.stencilBufPool) != 0 {
+		t.Fatalf("stencilBufPool retained %d entries after Destroy", len(s.stencilBufPool))
+	}
+	assertNoStalePointerBacking(t, "stencilBufPool", s.stencilBufPool)
+}
