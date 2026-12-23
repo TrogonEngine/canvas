@@ -36,6 +36,8 @@ type CoarseTileEntry struct {
 	Y       uint16 // Tile Y coordinate
 	LineIdx uint32 // Index into segment list
 	Winding bool   // True if segment contributes winding at this tile
+
+	passed bool // the last tile of the segment in its row; set by FineRasterizer
 }
 
 // NewCoarseRasterizer creates a new coarse rasterizer for the given dimensions.

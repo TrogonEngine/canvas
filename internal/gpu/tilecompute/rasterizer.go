@@ -9,7 +9,6 @@ package tilecompute
 import (
 	"image"
 	"image/color"
-	"math"
 )
 
 // Rasterizer runs the complete Vello CPU rasterization pipeline.
@@ -423,64 +422,11 @@ func (r *Rasterizer) RasterizeSceneDefPTCL(bgColor [4]uint8, elements []SceneEle
 
 // computePath computes the Path struct and tile grid dimensions from lines.
 func (r *Rasterizer) computePath(lines []LineSoup) (Path, int, int) {
-	// Compute pixel bounding box from all lines
-	minX := float32(math.MaxFloat32)
-	minY := float32(math.MaxFloat32)
-	maxX := float32(-math.MaxFloat32)
-	maxY := float32(-math.MaxFloat32)
-
-	for _, line := range lines {
-		for _, p := range [][2]float32{line.P0, line.P1} {
-			if p[0] < minX {
-				minX = p[0]
-			}
-			if p[0] > maxX {
-				maxX = p[0]
-			}
-			if p[1] < minY {
-				minY = p[1]
-			}
-			if p[1] > maxY {
-				maxY = p[1]
-			}
-		}
-	}
-
-	// Clamp to canvas
-	if minX < 0 {
-		minX = 0
-	}
-	if minY < 0 {
-		minY = 0
-	}
-	if maxX > float32(r.width) {
-		maxX = float32(r.width)
-	}
-	if maxY > float32(r.height) {
-		maxY = float32(r.height)
-	}
-
-	// Convert to tile coordinates
-	bboxX0 := uint32(math.Floor(float64(minX / float32(TileWidth))))
-	bboxY0 := uint32(math.Floor(float64(minY / float32(TileHeight))))
-	bboxX1 := uint32(math.Ceil(float64(maxX / float32(TileWidth))))
-	bboxY1 := uint32(math.Ceil(float64(maxY / float32(TileHeight))))
-
-	// Clamp to grid limits
-	gridTilesX := uint32(math.Ceil(float64(r.width) / float64(TileWidth)))
-	gridTilesY := uint32(math.Ceil(float64(r.height) / float64(TileHeight)))
-	if bboxX1 > gridTilesX {
-		bboxX1 = gridTilesX
-	}
-	if bboxY1 > gridTilesY {
-		bboxY1 = gridTilesY
-	}
-
-	tilesX := int(bboxX1 - bboxX0)
-	tilesY := int(bboxY1 - bboxY0)
-
+	bbox := TileBounds(lines, r.width, r.height)
+	tilesX := int(bbox[2] - bbox[0])
+	tilesY := int(bbox[3] - bbox[1])
 	path := Path{
-		BBox:  [4]uint32{bboxX0, bboxY0, bboxX1, bboxY1},
+		BBox:  bbox,
 		Tiles: 0,
 	}
 

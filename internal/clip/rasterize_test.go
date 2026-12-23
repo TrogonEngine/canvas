@@ -93,8 +93,12 @@ func referenceScanlineAA(mc *MaskClipper, edges []edge, y int, coverage []uint16
 
 		// Fill spans with fractional edge coverage.
 		for _, s := range appendSpans(nil, intersections, mc.rule) {
-			x1 := s.x1
-			x2 := s.x2
+			// Only the part of the span on the mask counts.
+			x1 := max(s.x1, 0)
+			x2 := min(s.x2, float64(width))
+			if !(x1 < x2) {
+				continue
+			}
 
 			px1 := int(x1)
 			px2 := int(x2)
@@ -184,6 +188,9 @@ func referenceScanline(mc *MaskClipper, edges []edge, y int) {
 	for _, s := range appendSpans(nil, intersections, mc.rule) {
 		x1 := s.x1
 		x2 := s.x2
+		if x2 < 0 {
+			continue // left of the mask
+		}
 
 		// Convert to pixel coordinates
 		px1 := int(x1)
@@ -504,5 +511,38 @@ func BenchmarkRasterizedMask(b *testing.B) {
 				cs.RasterizedMask()
 			}
 		})
+	}
+}
+
+// A path past the left or right edge covers only the pixels it reaches.
+func TestPathMaskAtEdges(t *testing.T) {
+	for _, tt := range []struct {
+		x, w        float64
+		first, last uint8 // coverage of the outermost columns
+	}{
+		{-10, 5, 0, 0},
+		{-0.75, 0.5, 0, 0},
+		{-5, 5.5, 128, 0},
+		{19.5, 10, 0, 128},
+		{25, 5, 0, 0},
+		{-5, 30, 255, 255},
+	} {
+		verbs, coords := rectPath(tt.x, 5, tt.w, 5)
+		for _, antiAlias := range []bool{true, false} {
+			mc, err := NewMaskClipper(verbs, coords, NewRect(0, 0, 20, 20), antiAlias)
+			if err != nil {
+				t.Fatal(err)
+			}
+			first, last := tt.first, tt.last
+			if !antiAlias && first > 0 {
+				first = 255
+			}
+			if !antiAlias && last > 0 {
+				last = 255
+			}
+			if a, b := mc.Coverage(0.5, 7.5), mc.Coverage(19.5, 7.5); a != first || b != last {
+				t.Errorf("x %v, width %v, aa %v: edges %d and %d, want %d and %d", tt.x, tt.w, antiAlias, a, b, first, last)
+			}
+		}
 	}
 }

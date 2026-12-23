@@ -90,7 +90,7 @@ func pathCountMain(
 			if y0+iminf-floor32(a*iminf+b) < float32(bboxi[1]) {
 				iminf += 1.0
 			}
-			imin = uint32(iminf)
+			imin = toU32(iminf)
 		}
 		imax := count
 		if s1.y > float32(bboxi[3]) {
@@ -98,7 +98,7 @@ func pathCountMain(
 			if y0+imaxf-floor32(a*imaxf+b) < float32(bboxi[3]) {
 				imaxf += 1.0
 			}
-			imax = uint32(imaxf)
+			imax = toU32(imaxf)
 		}
 
 		var delta int32
@@ -126,19 +126,19 @@ func pathCountMain(
 				}
 				ynext := int32(y0 + f - floor32(a*f+b) + 1.0)
 				if isPositiveSlope {
-					if uint32(f) > imin {
+					if toU32(f) > imin {
 						var yOff float32
 						if y0 != s0.y {
 							yOff = 1.0
 						}
 						ymin = int32(y0 + yOff)
 						ymax = ynext
-						imin = uint32(f)
+						imin = toU32(f)
 					}
-				} else if uint32(f) < imax {
+				} else if toU32(f) < imax {
 					ymin = ynext
 					ymax = int32(ceil32(s1.y))
-					imax = uint32(f)
+					imax = toU32(f)
 				}
 			}
 			if max32(s0.x, s1.x) > float32(bboxi[2]) {
@@ -147,9 +147,9 @@ func pathCountMain(
 					f += 1.0
 				}
 				if isPositiveSlope {
-					imax = minu32(imax, uint32(f))
+					imax = minu32(imax, toU32(f))
 				} else {
-					imin = maxu32(imin, uint32(f))
+					imin = maxu32(imin, toU32(f))
 				}
 			}
 		}

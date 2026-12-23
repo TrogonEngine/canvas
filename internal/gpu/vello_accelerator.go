@@ -558,7 +558,7 @@ func (a *VelloAccelerator) dispatchComputeScene(
 	heightInTiles := uint32((height + tilecompute.TileHeight - 1) / tilecompute.TileHeight)
 
 	pathsU32, pathStylesU32, totalPathTiles := buildPathMetadata(
-		paths, allLines, width, height, widthInTiles, heightInTiles,
+		paths, allLines, width, height,
 	)
 
 	// Step 5: Compute config.
@@ -638,7 +638,6 @@ func buildPathMetadata(
 	paths []tilecompute.PathDef,
 	allLines []tilecompute.LineSoup,
 	widthPx, heightPx int,
-	widthInTiles, heightInTiles uint32,
 ) (pathsU32 []uint32, pathStylesU32 []uint32, totalPathTiles uint32) {
 	numPaths := len(paths)
 	pathsU32 = make([]uint32, numPaths*5)
@@ -659,7 +658,7 @@ func buildPathMetadata(
 
 		var bboxX0, bboxY0, bboxX1, bboxY1 uint32
 		if len(pathLines) > 0 {
-			bbox := computePathBBox(pathLines, widthPx, heightPx, widthInTiles, heightInTiles)
+			bbox := tilecompute.TileBounds(pathLines, widthPx, heightPx)
 			bboxX0 = bbox[0]
 			bboxY0 = bbox[1]
 			bboxX1 = bbox[2]
@@ -687,63 +686,6 @@ func buildPathMetadata(
 
 	totalPathTiles = currentTileOffset
 	return pathsU32, pathStylesU32, totalPathTiles
-}
-
-// computePathBBox computes a bounding box in tile coordinates from lines.
-// Returns [x0, y0, x1, y1] in tile coordinates, clamped to the canvas.
-func computePathBBox(
-	lines []tilecompute.LineSoup,
-	widthPx, heightPx int,
-	widthInTiles, heightInTiles uint32,
-) [4]uint32 {
-	minX := float32(math.MaxFloat32)
-	minY := float32(math.MaxFloat32)
-	maxX := -float32(math.MaxFloat32)
-	maxY := -float32(math.MaxFloat32)
-
-	for _, line := range lines {
-		for _, p := range [][2]float32{line.P0, line.P1} {
-			if p[0] < minX {
-				minX = p[0]
-			}
-			if p[0] > maxX {
-				maxX = p[0]
-			}
-			if p[1] < minY {
-				minY = p[1]
-			}
-			if p[1] > maxY {
-				maxY = p[1]
-			}
-		}
-	}
-
-	if minX < 0 {
-		minX = 0
-	}
-	if minY < 0 {
-		minY = 0
-	}
-	if maxX > float32(widthPx) {
-		maxX = float32(widthPx)
-	}
-	if maxY > float32(heightPx) {
-		maxY = float32(heightPx)
-	}
-
-	bboxX0 := uint32(math.Floor(float64(minX / float32(tilecompute.TileWidth))))
-	bboxY0 := uint32(math.Floor(float64(minY / float32(tilecompute.TileHeight))))
-	bboxX1 := uint32(math.Ceil(float64(maxX / float32(tilecompute.TileWidth))))
-	bboxY1 := uint32(math.Ceil(float64(maxY / float32(tilecompute.TileHeight))))
-
-	if bboxX1 > widthInTiles {
-		bboxX1 = widthInTiles
-	}
-	if bboxY1 > heightInTiles {
-		bboxY1 = heightInTiles
-	}
-
-	return [4]uint32{bboxX0, bboxY0, bboxX1, bboxY1}
 }
 
 // uploadPathAuxData uploads per-path auxiliary buffers: pathStyles.

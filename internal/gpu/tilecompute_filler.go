@@ -32,6 +32,7 @@ func (f *TileComputeFiller) FillCoverage(
 	}
 
 	flatCtx := NewFlattenContext()
+	flatCtx.Segments().keepLevel = true
 	flatCtx.FlattenPathTo(scenePath, scene.IdentityAffine(), FlattenTolerance)
 	segs := flatCtx.Segments()
 	if segs.Len() == 0 {
@@ -96,7 +97,7 @@ func clampToClipBounds(cb *gg.ClipBounds, yStart, yEnd, xStart, xEnd int) (int, 
 // LineSegments store monotonic segments (Y0 <= Y1) with a Winding field.
 // LineSoup expects original (unsorted) direction — we restore it using Winding.
 func segmentsToLineSoup(segs *SegmentList) []tilecompute.LineSoup {
-	lines := make([]tilecompute.LineSoup, 0, segs.Len())
+	lines := make([]tilecompute.LineSoup, 0, segs.Len()+len(segs.level))
 
 	for _, seg := range segs.Segments() {
 		var p0, p1 [2]float32
@@ -114,6 +115,11 @@ func segmentsToLineSoup(segs *SegmentList) []tilecompute.LineSoup {
 			P0:     p0,
 			P1:     p1,
 		})
+	}
+
+	// A tile takes the coverage below a horizontal edge from the edge itself.
+	for _, seg := range segs.level {
+		lines = append(lines, tilecompute.LineSoup{P0: [2]float32{seg.X0, seg.Y0}, P1: [2]float32{seg.X1, seg.Y1}})
 	}
 
 	return lines
