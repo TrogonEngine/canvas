@@ -77,7 +77,7 @@ func TestNewMaskClipper(t *testing.T) {
 				t.Fatal("NewMaskClipper() returned nil unexpectedly")
 				return
 			}
-			if mc.mask == nil {
+			if mc.Mask() == nil {
 				t.Error("mask is nil")
 			}
 			if mc.bounds != tt.bounds {

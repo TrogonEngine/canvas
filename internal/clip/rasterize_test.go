@@ -6,6 +6,8 @@ import (
 	"math/rand/v2"
 	"sync"
 	"testing"
+
+	"github.com/trogonengine/canvas/internal/image"
 )
 
 // The reference* functions are the plain per-pixel versions that the clip code
@@ -33,7 +35,7 @@ func referenceMask(cs *ClipStack) CoverageMask {
 	return mask
 }
 
-func referenceRasterizePath(mc *MaskClipper, verbs []PathVerb, coords []float64, antiAlias bool) {
+func referenceRasterizePath(mc *MaskClipper, mask *image.ImageBuf, verbs []PathVerb, coords []float64, antiAlias bool) {
 	subpaths := mc.flattenPath(verbs, coords)
 	// Build edge list for scanline rasterization
 	edges := make([]edge, 0)
@@ -58,18 +60,18 @@ func referenceRasterizePath(mc *MaskClipper, verbs []PathVerb, coords []float64,
 		return
 	}
 
-	coverage := make([]uint16, mc.mask.Width())
-	for y := 0; y < mc.mask.Height(); y++ {
+	coverage := make([]uint16, mask.Width())
+	for y := 0; y < mask.Height(); y++ {
 		if antiAlias {
-			referenceScanlineAA(mc, edges, y, coverage)
+			referenceScanlineAA(mc, mask, edges, y, coverage)
 		} else {
-			referenceScanline(mc, edges, y)
+			referenceScanline(mc, mask, edges, y)
 		}
 	}
 }
 
-func referenceScanlineAA(mc *MaskClipper, edges []edge, y int, coverage []uint16) {
-	width := mc.mask.Width()
+func referenceScanlineAA(mc *MaskClipper, mask *image.ImageBuf, edges []edge, y int, coverage []uint16) {
+	width := mask.Width()
 	// Accumulate coverage from 4 sub-scanlines (each contributes 0-255/4).
 	clear(coverage)
 
@@ -159,12 +161,12 @@ func referenceScanlineAA(mc *MaskClipper, edges []edge, y int, coverage []uint16
 			if c > 255 {
 				c = 255
 			}
-			_ = mc.mask.SetRGBA(x, y, byte(c), byte(c), byte(c), byte(c))
+			_ = mask.SetRGBA(x, y, byte(c), byte(c), byte(c), byte(c))
 		}
 	}
 }
 
-func referenceScanline(mc *MaskClipper, edges []edge, y int) {
+func referenceScanline(mc *MaskClipper, mask *image.ImageBuf, edges []edge, y int) {
 	scanY := float64(y) + 0.5
 
 	// Find edges that intersect this scanline
@@ -200,13 +202,13 @@ func referenceScanline(mc *MaskClipper, edges []edge, y int) {
 		if px1 < 0 {
 			px1 = 0
 		}
-		if px2 >= mc.mask.Width() {
-			px2 = mc.mask.Width() - 1
+		if px2 >= mask.Width() {
+			px2 = mask.Width() - 1
 		}
 
 		// Fill pixels
 		for x := px1; x <= px2; x++ {
-			_ = mc.mask.SetRGBA(x, y, 255, 255, 255, 255)
+			_ = mask.SetRGBA(x, y, 255, 255, 255, 255)
 		}
 	}
 }
@@ -288,14 +290,25 @@ func TestPathMaskMatchesReference(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want, err := NewMaskClipperWithRule(nil, nil, bounds, antiAlias, rule)
+		want, err := image.NewImageBuf(int(bounds.W+0.5), int(bounds.H+0.5), image.FormatGray8)
 		if err != nil {
 			t.Fatal(err)
 		}
-		referenceRasterizePath(want, verbs, coords, antiAlias)
-		if !bytes.Equal(got.mask.Data(), want.mask.Data()) {
+		referenceRasterizePath(got, want, verbs, coords, antiAlias)
+		if !bytes.Equal(got.Mask().Data(), want.Data()) {
 			t.Fatalf("path %d (aa %v, rule %v, bounds %v): mask differs from the reference\n%v\n%v",
 				i, antiAlias, rule, bounds, verbs, coords)
+		}
+		for range 50 {
+			x, y := r.IntN(want.Width()+4)-2, r.IntN(want.Height()+4)-2
+			c := uint8(0)
+			if x >= 0 && y >= 0 && x < want.Width() && y < want.Height() {
+				c = want.RowBytes(y)[x]
+			}
+			// The middle of a pixel, as bounds.X+x can round into the previous one.
+			if g := got.Coverage(bounds.X+float64(x)+0.5, bounds.Y+float64(y)+0.5); g != c {
+				t.Fatalf("path %d: coverage at %d,%d is %d, want %d", i, x, y, g, c)
+			}
 		}
 	}
 }
@@ -346,17 +359,26 @@ func checkMask(cs *ClipStack) error {
 		return nil
 	}
 	got, want := cs.RasterizedMask(), referenceMask(cs)
-	if got.Width != want.Width || got.Height != want.Height || got.OriginX != want.OriginX || got.OriginY != want.OriginY {
-		return fmt.Errorf("mask is %dx%d at %d,%d; want %dx%d at %d,%d", got.Width, got.Height,
-			got.OriginX, got.OriginY, want.Width, want.Height, want.OriginX, want.OriginY)
+	if len(got.Pixels) != got.Width*got.Height {
+		return fmt.Errorf("%dx%d mask has %d pixels", got.Width, got.Height, len(got.Pixels))
 	}
-	if len(got.Pixels) != len(want.Pixels) {
+	// Renderers take a mask without pixels to mean that nothing is clipped.
+	if (len(got.Pixels) == 0) != (len(want.Pixels) == 0) {
 		return fmt.Errorf("mask has %d pixels, want %d", len(got.Pixels), len(want.Pixels))
 	}
+	dx, dy := got.OriginX-want.OriginX, got.OriginY-want.OriginY
+	if dx < 0 || dy < 0 || dx+got.Width > want.Width || dy+got.Height > want.Height {
+		return fmt.Errorf("mask %dx%d at %d,%d leaves %dx%d at %d,%d", got.Width, got.Height,
+			got.OriginX, got.OriginY, want.Width, want.Height, want.OriginX, want.OriginY)
+	}
 	for i := range want.Pixels {
-		if got.Pixels[i] != want.Pixels[i] {
-			return fmt.Errorf("coverage at %d,%d is %d, want %d; bounds %v",
-				i%want.Width, i/want.Width, got.Pixels[i], want.Pixels[i], cs.bounds)
+		x, y := i%want.Width, i/want.Width
+		c := uint8(0) // outside the mask
+		if mx, my := x-dx, y-dy; mx >= 0 && my >= 0 && mx < got.Width && my < got.Height {
+			c = got.Pixels[my*got.Width+mx]
+		}
+		if c != want.Pixels[i] {
+			return fmt.Errorf("coverage at %d,%d is %d, want %d; bounds %v", x, y, c, want.Pixels[i], cs.bounds)
 		}
 	}
 	return nil
@@ -397,8 +419,11 @@ func TestNestedMaskMatchesCoverage(t *testing.T) {
 		if err := checkMask(cs); err != nil {
 			t.Fatalf("stack %d: %v", i, err)
 		}
-		if m := cs.RasterizedMask(); cs.sharedPathMask(&m) != nil {
-			shared++
+		pixels := cs.RasterizedMask().Pixels
+		for _, e := range cs.entries {
+			if e.mask != nil && len(e.mask.pixels) > 0 && &pixels[0] == &e.mask.pixels[0] {
+				shared++
+			}
 		}
 	}
 	if shared < 300 || shared > 2700 {
@@ -468,13 +493,43 @@ func TestRasterizedMaskSharesPathMask(t *testing.T) {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 		first := cs.RasterizedMask()
-		path := cs.entries[len(cs.entries)-1].mask.mask.Data()
+		path := cs.entries[len(cs.entries)-1].mask.pixels
 		if got := &first.Pixels[0] == &path[0]; got != tc.want {
 			t.Errorf("%s: path mask shared = %v, want %v", tc.name, got, tc.want)
 		}
 		cs.PushRect(NewRect(0, 0, 200, 200))
 		if second := cs.RasterizedMask(); &first.Pixels[0] != &second.Pixels[0] {
 			t.Errorf("%s: a rectangle that cuts nothing off made a new mask", tc.name)
+		}
+	}
+}
+
+// A small clip on a large surface costs what the clip covers, not the surface.
+func TestMaskIsLimitedToPath(t *testing.T) {
+	screen := NewRect(0, 0, 1920, 1080)
+	for _, tc := range []struct {
+		name  string
+		path  Rect
+		limit int
+	}{
+		{"small", NewRect(690, 397.5, 126, 126), 130 * 130},
+		{"on the corner", NewRect(-50, -50, 60, 60), 13 * 13},
+		{"off the surface", NewRect(3000, 2000, 60, 60), 1},
+		{"above", NewRect(100, -500, 60, 60), 1},
+	} {
+		cs := NewClipStack(screen)
+		cs.PushRRect(screen, 24)
+		if err := pushRectPath(cs, tc.path); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkMask(cs); err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if n := len(cs.entries[1].mask.pixels); n > tc.limit {
+			t.Errorf("%s: path mask stores %d pixels, want at most %d", tc.name, n, tc.limit)
+		}
+		if n := len(cs.RasterizedMask().Pixels); n < 1 || n > tc.limit {
+			t.Errorf("%s: combined mask has %d pixels, want 1 to %d", tc.name, n, tc.limit)
 		}
 	}
 }

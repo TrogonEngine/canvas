@@ -2,10 +2,10 @@ package clip
 
 import "encoding/binary"
 
-// coverageMask samples Coverage at every pixel center of the clip bounds. It
+// coverageMask samples Coverage at the pixel centers of the clip bounds. It
 // works one clip entry at a time and only does arithmetic where that entry has
 // an edge, so its bytes match a Coverage call per pixel at a fraction of the
-// cost.
+// cost. Pixels that a path clip leaves empty all around are not in the mask.
 func (cs *ClipStack) coverageMask() CoverageMask {
 	bounds := cs.bounds
 	mask := CoverageMask{
@@ -17,11 +17,9 @@ func (cs *ClipStack) coverageMask() CoverageMask {
 	if mask.Width <= 0 || mask.Height <= 0 {
 		return mask
 	}
-	if pixels := cs.sharedPathMask(&mask); pixels != nil {
-		mask.Pixels = pixels
-		return mask
+	if shared, ok := cs.sharedPathMask(&mask); ok {
+		return shared
 	}
-	mask.Pixels = make([]uint8, mask.Width*mask.Height)
 
 	// Rounding can leave a pixel center at either end outside the bounds.
 	x0, x1 := 0, mask.Width
@@ -38,37 +36,67 @@ func (cs *ClipStack) coverageMask() CoverageMask {
 	for y1 > y0 && mask.centerY(y1-1) > bounds.Bottom() {
 		y1--
 	}
-	if x0 == x1 {
-		return mask
+	// Keep only the pixels that every path covers. This compares the way
+	// MaskClipper.Coverage finds its pixel, so both agree on the same ones.
+	for i := range cs.entries {
+		path := cs.entries[i].mask
+		if path == nil {
+			continue
+		}
+		for x0 < x1 && mask.centerX(x0)-path.bounds.X < float64(path.used.x0) {
+			x0++
+		}
+		for x1 > x0 && mask.centerX(x1-1)-path.bounds.X >= float64(path.used.x1) {
+			x1--
+		}
+		for y0 < y1 && mask.centerY(y0)-path.bounds.Y < float64(path.used.y0) {
+			y0++
+		}
+		for y1 > y0 && mask.centerY(y1-1)-path.bounds.Y >= float64(path.used.y1) {
+			y1--
+		}
 	}
-
-	for y := y0; y < y1; y++ {
-		fillBytes(mask.row(y)[x0:x1], 255)
+	if x0 == x1 || y0 == y1 {
+		return mask.nothing()
 	}
+	mask = CoverageMask{
+		Pixels:  make([]uint8, (x1-x0)*(y1-y0)),
+		Width:   x1 - x0,
+		Height:  y1 - y0,
+		OriginX: mask.OriginX + x0,
+		OriginY: mask.OriginY + y0,
+	}
+	fillBytes(mask.Pixels, 255)
 	for i := range cs.entries {
 		entry := &cs.entries[i]
 		if entry.rrect != nil {
-			mask.applyRRect(entry.rrect, x0, x1, y0, y1)
+			mask.applyRRect(entry.rrect)
 		}
 		if entry.mask != nil {
-			mask.applyPath(entry.mask, x0, x1, y0, y1)
+			mask.applyPath(entry.mask)
 		}
 	}
 	return mask
 }
 
-// sharedPathMask returns the pixels of the innermost path mask when the other
-// entries fully cover everything it covers, as when a clip nests well inside
-// another, and its pixels line up with m one to one. The combined mask is then
-// the same as that path mask, which never changes after construction, so it can
-// be handed out without a copy. Otherwise sharedPathMask returns nil.
-func (cs *ClipStack) sharedPathMask(m *CoverageMask) []uint8 {
+// nothing returns a mask that clips everything away. It has one pixel because
+// the renderers take a mask without pixels to mean that there is no mask.
+func (m *CoverageMask) nothing() CoverageMask {
+	return CoverageMask{Pixels: []uint8{0}, Width: 1, Height: 1, OriginX: m.OriginX, OriginY: m.OriginY}
+}
+
+// sharedPathMask returns the innermost path mask when the other entries fully
+// cover everything it covers, as when a clip nests well inside another, and its
+// pixels line up with m one to one. The combined mask is then the same as that
+// path mask, which never changes after construction, so its pixels can be handed
+// out without a copy. Otherwise sharedPathMask returns false.
+func (cs *ClipStack) sharedPathMask(m *CoverageMask) (CoverageMask, bool) {
 	// Whole-number bounds have every pixel center inside them, as long as the
 	// coordinates are small enough for a float64 to hold the center exactly.
 	const maxExact = 1 << 50
 	if float64(max(m.OriginX, -m.OriginX, m.OriginY, -m.OriginY, m.Width, m.Height)) > maxExact ||
 		cs.bounds != (Rect{float64(m.OriginX), float64(m.OriginY), float64(m.Width), float64(m.Height)}) {
-		return nil
+		return CoverageMask{}, false
 	}
 	var path *MaskClipper
 	for i := range cs.entries {
@@ -77,19 +105,28 @@ func (cs *ClipStack) sharedPathMask(m *CoverageMask) []uint8 {
 		}
 	}
 	if path == nil || path.bounds != cs.bounds {
-		return nil
+		return CoverageMask{}, false
 	}
 	for i := range cs.entries {
 		entry := &cs.entries[i]
 		if entry.rrect != nil && !m.fullInRRect(entry.rrect, path.used) {
-			return nil
+			return CoverageMask{}, false
 		}
 		if entry.mask != nil && entry.mask != path &&
 			(entry.mask.bounds != cs.bounds || !entry.mask.fullIn(path.used)) {
-			return nil
+			return CoverageMask{}, false
 		}
 	}
-	return path.mask.Data()
+	if path.used.empty() {
+		return m.nothing(), true
+	}
+	return CoverageMask{
+		Pixels:  path.pixels,
+		Width:   path.box.x1 - path.box.x0,
+		Height:  path.box.y1 - path.box.y0,
+		OriginX: m.OriginX + path.box.x0,
+		OriginY: m.OriginY + path.box.y0,
+	}, true
 }
 
 // fullInRRect reports whether rr fully covers the pixels of m in box. The
@@ -115,38 +152,39 @@ func (m *CoverageMask) row(y int) []uint8 {
 func (m *CoverageMask) centerX(x int) float64 { return float64(m.OriginX+x) + 0.5 }
 func (m *CoverageMask) centerY(y int) float64 { return float64(m.OriginY+y) + 0.5 }
 
-// applyRRect multiplies pixels [x0,x1) x [y0,y1) by the coverage of rr.
+// applyRRect multiplies m by the coverage of rr.
 //
 // Within a row the distance to rr never decreases when moving away from its
 // center, so on each side the pixels are an empty run, a short edge and a full
 // run, and the ends of the runs can be searched for.
-func (m *CoverageMask) applyRRect(rr *RRectClip, x0, x1, y0, y1 int) {
+func (m *CoverageMask) applyRRect(rr *RRectClip) {
+	width := m.Width
 	cx := rr.Rect.X + rr.Rect.W/2
-	mid := x0
-	for mid < x1 && m.centerX(mid) < cx {
+	mid := 0
+	for mid < width && m.centerX(mid) < cx {
 		mid++
 	}
 	// Neighboring rows end their runs at nearly the same column.
-	left, fullLeft, fullRight, right := x0, x0, x1, x1
-	for y := y0; y < y1; y++ {
+	left, fullLeft, fullRight, right := 0, 0, width, width
+	for y := range m.Height {
 		py := m.centerY(y)
 		empty := func(x int) bool { return rrectSDF(m.centerX(x), py, rr) >= rrectAAWidth }
 		full := func(x int) bool { return rrectSDF(m.centerX(x), py, rr) <= -rrectAAWidth }
 
-		left = searchFrom(left, x0, mid, func(x int) bool { return !empty(x) })
+		left = searchFrom(left, 0, mid, func(x int) bool { return !empty(x) })
 		fullLeft = searchFrom(fullLeft, left, mid, full)
-		right = searchFrom(right, mid, x1, empty)
+		right = searchFrom(right, mid, width, empty)
 		fullRight = searchFrom(fullRight, mid, right, func(x int) bool { return !full(x) })
 
 		row := m.row(y)
-		clear(row[x0:left])
+		clear(row[:left])
 		for x := left; x < fullLeft; x++ {
 			row[x] = mulCoverage(row[x], rrectCoverage(m.centerX(x), py, rr))
 		}
 		for x := fullRight; x < right; x++ {
 			row[x] = mulCoverage(row[x], rrectCoverage(m.centerX(x), py, rr))
 		}
-		clear(row[right:x1])
+		clear(row[right:])
 	}
 }
 
@@ -188,45 +226,25 @@ func searchFrom(guess, lo, hi int, ok func(int) bool) int {
 	return lo
 }
 
-// applyPath multiplies pixels [x0,x1) x [y0,y1) by the coverage of a path mask.
-func (m *CoverageMask) applyPath(path *MaskClipper, x0, x1, y0, y1 int) {
-	width := path.mask.Width()
-	height := path.mask.Height()
-
-	// Find the columns inside the path mask and how far its columns are shifted
-	// from ours. With fractional bounds, float rounding can make the shift vary.
-	inX0, inX1, shift := x1, x1, 0
-	uniform := true
-	for x := x0; x < x1; x++ {
-		mx := m.centerX(x) - path.bounds.X
-		if mx < 0 || mx >= float64(width) {
-			if inX0 < x1 {
-				inX1 = x
-				break
-			}
-			continue
-		}
-		if inX0 == x1 {
-			inX0, shift = x, int(mx)-x
-		}
-		uniform = uniform && int(mx)-x == shift
+// applyPath multiplies m by the coverage of a path mask. Every pixel of m must
+// be one that the path mask stores.
+func (m *CoverageMask) applyPath(path *MaskClipper) {
+	// Find how far the columns of the path mask are shifted from ours. With
+	// fractional bounds, float rounding can make the shift vary.
+	column := func(x int) int { return int(m.centerX(x) - path.bounds.X) }
+	shift, uniform := column(0), true
+	for x := 1; x < m.Width && uniform; x++ {
+		uniform = column(x)-x == shift
 	}
 
-	for y := y0; y < y1; y++ {
+	for y := range m.Height {
 		row := m.row(y)
-		my := m.centerY(y) - path.bounds.Y
-		if my < 0 || my >= float64(height) {
-			clear(row[x0:x1])
-			continue
-		}
-		clear(row[x0:inX0])
-		clear(row[inX1:x1])
 		if uniform {
-			src := path.mask.RowBytes(int(my))
-			mulCoverageRow(row[inX0:inX1], src[inX0+shift:inX1+shift])
+			my := int(m.centerY(y) - path.bounds.Y)
+			mulCoverageRow(row, path.row(my, shift, shift+m.Width))
 			continue
 		}
-		for x := inX0; x < inX1; x++ {
+		for x := range row {
 			row[x] = mulCoverage(row[x], path.Coverage(m.centerX(x), m.centerY(y)))
 		}
 	}
