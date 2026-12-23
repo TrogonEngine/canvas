@@ -84,9 +84,13 @@ func (cs *ClipStack) PushRect(r Rect) {
 		antiAlias:          false,
 	})
 
+	// A rectangle that cuts nothing off leaves every pixel's coverage, and so
+	// the mask, as it was.
+	unchanged := newBounds == cs.bounds
+
 	// Update current bounds
 	cs.bounds = newBounds
-	if cs.rasterizedMask != nil {
+	if cs.rasterizedMask != nil && !unchanged {
 		cs.rasterizedMask = &rasterizedMaskCache{}
 	}
 }
@@ -268,23 +272,7 @@ func (cs *ClipStack) RasterizedMask() CoverageMask {
 	}
 	cache := cs.rasterizedMask
 	cache.once.Do(func() {
-		bounds := cs.bounds
-		mask := &cache.mask
-		mask.Width = int(bounds.W + 0.5)
-		mask.Height = int(bounds.H + 0.5)
-		mask.OriginX = int(bounds.X)
-		mask.OriginY = int(bounds.Y)
-		if mask.Width > 0 && mask.Height > 0 {
-			mask.Pixels = make([]uint8, mask.Width*mask.Height)
-			for py := 0; py < mask.Height; py++ {
-				for px := 0; px < mask.Width; px++ {
-					mask.Pixels[py*mask.Width+px] = cs.Coverage(
-						float64(mask.OriginX+px)+0.5,
-						float64(mask.OriginY+py)+0.5,
-					)
-				}
-			}
-		}
+		cache.mask = cs.coverageMask()
 	})
 	return cache.mask
 }
@@ -308,11 +296,15 @@ func rrectSDF(px, py float64, rr *RRectClip) float64 {
 	return outside + inside - r
 }
 
+// rrectAAWidth is the distance from the edge at which rounded rectangle
+// coverage becomes full or empty.
+const rrectAAWidth = 0.7
+
 // rrectCoverage computes anti-aliased coverage (0-255) for a point against
 // a rounded rectangle clip. Uses a smoothstep transition over 0.7 pixels
 // matching the SDF anti-alias width in gg.sdf.go.
 func rrectCoverage(px, py float64, rr *RRectClip) byte {
-	const aaWidth = 0.7
+	const aaWidth = rrectAAWidth
 	d := rrectSDF(px, py, rr)
 	if d >= aaWidth {
 		return 0
