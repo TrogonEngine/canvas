@@ -274,10 +274,10 @@ func (mc *MaskClipper) reach(edges []edge) pixelBox {
 // appendActiveEdges appends the edges that touch the pixel row at y, in their
 // original order, and returns the first later row where that set can differ.
 func appendActiveEdges(active, edges []edge, y float64) ([]edge, float64) {
-	next := math.Inf(1)
+	next, bottom := math.Inf(1), y+1
 	for _, e := range edges {
 		switch {
-		case e.y0 >= y+1:
+		case e.y0 >= bottom:
 			next = min(next, math.Floor(e.y0))
 		case e.y1 > y:
 			active = append(active, e)
