@@ -66,7 +66,7 @@ func (cs *ClipStack) sharedPathMask(m *CoverageMask) []uint8 {
 	// Whole-number bounds have every pixel center inside them, as long as the
 	// coordinates are small enough for a float64 to hold the center exactly.
 	const maxExact = 1 << 50
-	if max(m.OriginX, -m.OriginX, m.OriginY, -m.OriginY, m.Width, m.Height) > maxExact ||
+	if float64(max(m.OriginX, -m.OriginX, m.OriginY, -m.OriginY, m.Width, m.Height)) > maxExact ||
 		cs.bounds != (Rect{float64(m.OriginX), float64(m.OriginY), float64(m.Width), float64(m.Height)}) {
 		return nil
 	}
