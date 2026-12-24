@@ -318,17 +318,15 @@ func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int, row *rowScratch)
 
 		// Fill spans with fractional edge coverage.
 		for _, s := range appendSpans(row.spans[:0], intersections, mc.rule) {
-			x1 := s.x1
-			x2 := s.x2
+			// Only the part of the span on the mask counts.
+			x1 := max(s.x1, 0)
+			x2 := min(s.x2, float64(width))
+			if !(x1 < x2) {
+				continue
+			}
 
 			px1 := int(x1)
-			px2 := int(x2)
-			if px1 < 0 {
-				px1 = 0
-			}
-			if px2 >= width {
-				px2 = width - 1
-			}
+			px2 := min(int(x2), width-1)
 
 			if px1 == px2 {
 				// Single pixel span — coverage = span width.
@@ -422,6 +420,9 @@ func (mc *MaskClipper) rasterizeScanline(edges []edge, y int, row *rowScratch) {
 	for _, s := range appendSpans(row.spans[:0], intersections, mc.rule) {
 		x1 := s.x1
 		x2 := s.x2
+		if x2 < 0 {
+			continue // left of the mask
+		}
 
 		// Convert to pixel coordinates
 		px1 := int(x1)

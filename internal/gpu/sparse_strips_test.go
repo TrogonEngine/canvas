@@ -641,10 +641,9 @@ func TestFineRasterizerRasterize(t *testing.T) {
 	cr := NewCoarseRasterizer(100, 100)
 	cr.Rasterize(segments)
 	cr.SortEntries()
-	backdrop := cr.CalculateBackdrop()
 
 	fr := NewFineRasterizer(100, 100)
-	fr.Rasterize(cr, segments, backdrop)
+	fr.Rasterize(cr, segments)
 
 	grid := fr.Grid()
 	if grid.TileCount() == 0 {
@@ -671,10 +670,9 @@ func TestFineRasterizerRenderToBuffer(t *testing.T) {
 	cr := NewCoarseRasterizer(100, 100)
 	cr.Rasterize(segments)
 	cr.SortEntries()
-	backdrop := cr.CalculateBackdrop()
 
 	fr := NewFineRasterizer(100, 100)
-	fr.Rasterize(cr, segments, backdrop)
+	fr.Rasterize(cr, segments)
 
 	// Render to buffer
 	buffer := make([]uint8, 100*100*4)
@@ -945,14 +943,13 @@ func BenchmarkFineRasterizeRectangle(b *testing.B) {
 	cr := NewCoarseRasterizer(200, 200)
 	cr.Rasterize(segments)
 	cr.SortEntries()
-	backdrop := cr.CalculateBackdrop()
 
 	fr := NewFineRasterizer(200, 200)
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		fr.Reset()
-		fr.Rasterize(cr, segments, backdrop)
+		fr.Rasterize(cr, segments)
 	}
 }
 
@@ -1158,10 +1155,9 @@ func TestWindingPropagation_FineRasterizer(t *testing.T) {
 	cr := NewCoarseRasterizer(canvasW, canvasH)
 	cr.Rasterize(segments)
 	cr.SortEntries()
-	backdrop := cr.CalculateBackdrop()
 
 	fr := NewFineRasterizer(canvasW, canvasH)
-	fr.Rasterize(cr, segments, backdrop)
+	fr.Rasterize(cr, segments)
 	grid := fr.Grid()
 
 	// Interior tiles (columns 1-8) must be fully filled via backdrop.

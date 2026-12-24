@@ -155,3 +155,12 @@ func maxu32(a, b uint32) uint32 {
 	}
 	return b
 }
+
+// toU32 converts like Rust's "as u32", from which this code is ported: a
+// negative number or a NaN gives 0. In Go the result would be undefined.
+func toU32(f float32) uint32 {
+	if !(f > 0) {
+		return 0
+	}
+	return uint32(f)
+}

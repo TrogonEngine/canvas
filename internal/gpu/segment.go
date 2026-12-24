@@ -178,6 +178,12 @@ func (s *LineSegment) TileXRange(tileY int32) (minTileX, maxTileX int32) {
 // SegmentList is a collection of line segments.
 type SegmentList struct {
 	segments []LineSegment
+
+	// level holds the horizontal segments, in their original direction, when
+	// keepLevel is set. They do not contribute to winding, so only a
+	// rasterizer that takes coverage from them needs them.
+	level     []LineSegment
+	keepLevel bool
 }
 
 // NewSegmentList creates a new empty segment list.
@@ -190,6 +196,7 @@ func NewSegmentList() *SegmentList {
 // Reset clears the list for reuse.
 func (sl *SegmentList) Reset() {
 	sl.segments = sl.segments[:0]
+	sl.level = sl.level[:0]
 }
 
 // Add adds a segment to the list.
@@ -205,8 +212,11 @@ func (sl *SegmentList) AddLine(x0, y0, x1, y1 float32, winding int8) {
 		return
 	}
 
-	// Skip horizontal segments (they don't contribute to winding)
+	// Set horizontal segments aside (they don't contribute to winding)
 	if math.Abs(float64(y1-y0)) < epsilon {
+		if sl.keepLevel {
+			sl.level = append(sl.level, LineSegment{X0: x0, Y0: y0, X1: x1, Y1: y1})
+		}
 		return
 	}
 

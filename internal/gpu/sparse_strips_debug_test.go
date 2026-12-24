@@ -80,7 +80,7 @@ func TestSparseStripsDebug_StrokeSineWave(t *testing.T) {
 
 	// Phase 4: Run fine rasterization and report actual coverage map at these columns.
 	ssr.fine.SetFillRule(scene.FillNonZero)
-	ssr.fine.Rasterize(ssr.coarse, segments, backdrop)
+	ssr.fine.Rasterize(ssr.coarse, segments)
 	grid := ssr.fine.Grid()
 
 	t.Logf("")
