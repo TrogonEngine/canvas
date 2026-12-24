@@ -27,11 +27,16 @@ const (
 // MaskClipper performs alpha mask-based clipping for anti-aliased complex clips.
 // It rasterizes a path into a grayscale mask where each pixel's value represents
 // coverage (0 = outside, 255 = fully inside).
+//
+// A clip is often a small path on a large surface, so only the pixels that the
+// path can reach are stored. The rest of the mask has no coverage.
 type MaskClipper struct {
-	mask   *image.ImageBuf
-	bounds Rect
-	rule   FillRule
-	used   pixelBox // every pixel outside it has no coverage
+	width, height int // of the whole mask
+	bounds        Rect
+	rule          FillRule
+	pixels        []uint8  // coverage of the pixels in box, row by row
+	box           pixelBox // the pixels that are stored
+	used          pixelBox // the pixels that have coverage, always inside box
 }
 
 // pixelBox is the pixels [x0,x1) x [y0,y1) of a mask.
@@ -41,10 +46,20 @@ type pixelBox struct {
 
 func (b pixelBox) empty() bool { return b.x0 >= b.x1 || b.y0 >= b.y1 }
 
+func (b pixelBox) contains(o pixelBox) bool {
+	return b.x0 <= o.x0 && o.x1 <= b.x1 && b.y0 <= o.y0 && o.y1 <= b.y1
+}
+
+// row returns the coverage of pixels [x0,x1) of row y, which must be in mc.box.
+func (mc *MaskClipper) row(y, x0, x1 int) []uint8 {
+	start := (y - mc.box.y0) * (mc.box.x1 - mc.box.x0)
+	return mc.pixels[start+x0-mc.box.x0 : start+x1-mc.box.x0]
+}
+
 // fillRow sets the coverage of pixels [x0,x1) of row y. Rows are filled from
 // top to bottom.
 func (mc *MaskClipper) fillRow(y, x0, x1 int, c uint8) {
-	fillBytes(mc.mask.RowBytes(y)[x0:x1], c)
+	fillBytes(mc.row(y, x0, x1), c)
 	if mc.used.empty() {
 		mc.used = pixelBox{x0, y, x1, y + 1}
 		return
@@ -57,8 +72,11 @@ func (mc *MaskClipper) fullIn(box pixelBox) bool {
 	if box.empty() {
 		return true
 	}
+	if !mc.used.contains(box) {
+		return false
+	}
 	for y := box.y0; y < box.y1; y++ {
-		if !allFull(mc.mask.RowBytes(y)[box.x0:box.x1]) {
+		if !allFull(mc.row(y, box.x0, box.x1)) {
 			return false
 		}
 	}
@@ -74,7 +92,7 @@ func (mc *MaskClipper) fullIn(box pixelBox) bool {
 //   - bounds: Bounding rectangle for the mask
 //   - antiAlias: Enable anti-aliased rendering (currently always on)
 //
-// The mask is stored as FormatGray8 (1 byte per pixel) for memory efficiency.
+// The mask uses 1 byte per pixel for memory efficiency.
 func NewMaskClipper(verbs []PathVerb, coords []float64, bounds Rect, antiAlias bool) (*MaskClipper, error) {
 	return NewMaskClipperWithRule(verbs, coords, bounds, antiAlias, FillRuleNonZero)
 }
@@ -93,14 +111,9 @@ func NewMaskClipperWithRule(verbs []PathVerb, coords []float64, bounds Rect, ant
 		return nil, image.ErrInvalidDimensions
 	}
 
-	// Create grayscale mask buffer
-	mask, err := image.NewImageBuf(width, height, image.FormatGray8)
-	if err != nil {
-		return nil, err
-	}
-
 	mc := &MaskClipper{
-		mask:   mask,
+		width:  width,
+		height: height,
 		bounds: bounds,
 		rule:   rule,
 	}
@@ -119,24 +132,17 @@ func (mc *MaskClipper) Coverage(x, y float64) byte {
 	my := y - mc.bounds.Y
 
 	// Check bounds
-	if mx < 0 || my < 0 || mx >= float64(mc.mask.Width()) || my >= float64(mc.mask.Height()) {
+	if mx < 0 || my < 0 || mx >= float64(mc.width) || my >= float64(mc.height) {
 		return 0
 	}
 
-	// Get pixel value (bilinear interpolation for smoother results)
+	// Nearest pixel (can be enhanced with bilinear later).
 	ix := int(mx)
 	iy := int(my)
-
-	// Simple nearest-neighbor for now (can be enhanced with bilinear later)
-	if ix >= mc.mask.Width() {
-		ix = mc.mask.Width() - 1
+	if !mc.used.contains(pixelBox{ix, iy, ix + 1, iy + 1}) {
+		return 0
 	}
-	if iy >= mc.mask.Height() {
-		iy = mc.mask.Height() - 1
-	}
-
-	// The mask is always Gray8: one byte per pixel.
-	return mc.mask.Data()[iy*mc.mask.Stride()+ix]
+	return mc.row(iy, ix, ix+1)[0]
 }
 
 // ApplyCoverage modulates the source alpha by the mask coverage at the given point.
@@ -161,10 +167,15 @@ func (mc *MaskClipper) Bounds() Rect {
 	return mc.bounds
 }
 
-// Mask returns the underlying grayscale image buffer.
+// Mask returns the whole mask as a new grayscale image.
 // This is useful for debugging or advanced use cases.
 func (mc *MaskClipper) Mask() *image.ImageBuf {
-	return mc.mask
+	// The constructor has already rejected an empty size.
+	mask, _ := image.NewImageBuf(mc.width, mc.height, image.FormatGray8)
+	for y := mc.box.y0; y < mc.box.y1; y++ {
+		copy(mask.RowBytes(y)[mc.box.x0:], mc.row(y, mc.box.x0, mc.box.x1))
+	}
+	return mask
 }
 
 // rasterizePath converts path (verb+coords) into a coverage mask.
@@ -199,9 +210,12 @@ func (mc *MaskClipper) rasterizePath(verbs []PathVerb, coords []float64, antiAli
 		}
 	}
 
-	if len(edges) == 0 {
+	box := mc.reach(edges)
+	if box.empty() {
 		return
 	}
+	mc.box = box
+	mc.pixels = make([]uint8, (box.x1-box.x0)*(box.y1-box.y0))
 
 	// Scratch belongs to one mask construction. Nothing is shared by callers
 	// or held by the completed mask.
@@ -212,10 +226,10 @@ func (mc *MaskClipper) rasterizePath(verbs []PathVerb, coords []float64, antiAli
 	}
 	if antiAlias {
 		// One past the last pixel, for the end of a run that reaches it.
-		row.delta = make([]uint16, mc.mask.Width()+1)
+		row.delta = make([]uint16, box.x1+1)
 	}
 	nextChange := 0.0
-	for y := 0; y < mc.mask.Height(); y++ {
+	for y := box.y0; y < box.y1; y++ {
 		if float64(y) >= nextChange {
 			row.active, nextChange = appendActiveEdges(row.active[:0], edges, float64(y))
 		}
@@ -227,6 +241,33 @@ func (mc *MaskClipper) rasterizePath(verbs []PathVerb, coords []float64, antiAli
 		} else {
 			mc.rasterizeScanline(row.active, y, &row)
 		}
+	}
+}
+
+// reach returns pixels that include every one the edges can give coverage.
+func (mc *MaskClipper) reach(edges []edge) pixelBox {
+	if len(edges) == 0 {
+		return pixelBox{}
+	}
+	minX, minY := math.Inf(1), math.Inf(1)
+	maxX, maxY := math.Inf(-1), math.Inf(-1)
+	for _, e := range edges {
+		// The builtin min and max keep a NaN.
+		minX, maxX = min(minX, e.x0, e.x1), max(maxX, e.x0, e.x1)
+		minY, maxY = min(minY, e.y0), max(maxY, e.y1)
+	}
+	// Far outside, a crossing can round by more than a pixel or overflow an int.
+	const limit = 1 << 30
+	if !(minX > -limit && minY > -limit && maxX < limit && maxY < limit) {
+		return pixelBox{0, 0, mc.width, mc.height}
+	}
+	// A crossing can round to just past the end of its edge, so allow one more
+	// pixel on each side.
+	return pixelBox{
+		x0: max(int(minX)-1, 0),
+		y0: max(int(minY), 0),
+		x1: min(int(maxX)+2, mc.width),
+		y1: min(int(math.Ceil(maxY)), mc.height),
 	}
 }
 
@@ -293,7 +334,7 @@ type rowScratch struct {
 // sub-scanlines (y+0.125, y+0.375, y+0.625, y+0.875) and the coverage is
 // averaged. Edge pixels get fractional coverage based on the exact intersection.
 func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int, row *rowScratch) {
-	width := mc.mask.Width()
+	width := mc.width
 	// Accumulate coverage from 4 sub-scanlines (each contributes 0-255/4).
 	// Only changes along the row are recorded, so long spans cost nothing here.
 	row.changes = row.changes[:0]
@@ -432,8 +473,8 @@ func (mc *MaskClipper) rasterizeScanline(edges []edge, y int, row *rowScratch) {
 		if px1 < 0 {
 			px1 = 0
 		}
-		if px2 >= mc.mask.Width() {
-			px2 = mc.mask.Width() - 1
+		if px2 >= mc.width {
+			px2 = mc.width - 1
 		}
 
 		// Fill pixels

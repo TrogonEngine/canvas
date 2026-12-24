@@ -22,7 +22,8 @@ type ClipStack struct {
 	rasterizedMask *rasterizedMaskCache
 }
 
-// CoverageMask is a read-only, pixel-aligned clip coverage mask.
+// CoverageMask is a read-only, pixel-aligned clip coverage mask. Pixels outside
+// it are fully clipped; it can be smaller than the clip bounds.
 type CoverageMask struct {
 	Pixels           []uint8
 	Width, Height    int
@@ -262,7 +263,8 @@ func (cs *ClipStack) Coverage(x, y float64) byte {
 // RasterizedMask returns a read-only, pixel-aligned coverage mask for the
 // current clip-stack state. Repeated calls reuse the same backing array until
 // the stack is mutated. The mask is sampled at pixel centers and uses the same
-// bounds rounding as the software rendering pipeline.
+// bounds rounding as the software rendering pipeline. It has at least one pixel
+// unless the bounds are empty or every clip is a rectangle.
 func (cs *ClipStack) RasterizedMask() CoverageMask {
 	if cs == nil || cs.IsRectOnly() {
 		return CoverageMask{}
