@@ -411,6 +411,16 @@ func (p *Paint) EffectiveLineWidth() float64 {
 	return p.LineWidth
 }
 
+// DeviceLineWidth returns the line width in device pixels: the
+// [Paint.EffectiveLineWidth] with the scale of the transform that the path has
+// already gone through. Renderers that take device-space paths use it.
+func (p *Paint) DeviceLineWidth() float64 {
+	if p.TransformScale > 0 {
+		return p.EffectiveLineWidth() * p.TransformScale
+	}
+	return p.EffectiveLineWidth()
+}
+
 // EffectiveLineCap returns the effective line cap.
 // If Stroke is set, uses Stroke.Cap; otherwise uses LineCap.
 func (p *Paint) EffectiveLineCap() LineCap {

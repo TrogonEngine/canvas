@@ -98,7 +98,7 @@ func (a *SDFAccelerator) StrokeShape(target GPURenderTarget, shape DetectedShape
 	if !a.forceSDF && shapeTooSmallForSDF(shape) {
 		return ErrFallbackToCPU
 	}
-	if !a.forceSDF && paint.EffectiveLineWidth() < sdfMinStrokeWidth {
+	if !a.forceSDF && paint.DeviceLineWidth() < sdfMinStrokeWidth {
 		return ErrFallbackToCPU
 	}
 	switch shape.Kind {
@@ -160,7 +160,7 @@ func (a *SDFAccelerator) fillCircleSDF(target GPURenderTarget, shape DetectedSha
 func (a *SDFAccelerator) strokeCircleSDF(target GPURenderTarget, shape DetectedShape, paint *Paint) error {
 	cx, cy, r := shape.CenterX, shape.CenterY, shape.RadiusX
 	color := getStrokeColorFromPaint(paint)
-	halfW := paint.EffectiveLineWidth() / 2
+	halfW := paint.DeviceLineWidth() / 2
 
 	// Bounding box with stroke width + 1px padding.
 	pad := halfW + 1
@@ -212,7 +212,7 @@ func (a *SDFAccelerator) strokeEllipseSDF(target GPURenderTarget, shape Detected
 	cx, cy := shape.CenterX, shape.CenterY
 	rx, ry := shape.RadiusX, shape.RadiusY
 	color := getStrokeColorFromPaint(paint)
-	halfW := paint.EffectiveLineWidth() / 2
+	halfW := paint.DeviceLineWidth() / 2
 
 	pad := halfW + 1
 	minX := int(math.Max(0, math.Floor(cx-rx-pad)))
@@ -265,7 +265,7 @@ func (a *SDFAccelerator) strokeRRectSDF(target GPURenderTarget, shape DetectedSh
 	halfW, halfH := shape.Width/2, shape.Height/2
 	cr := shape.CornerRadius
 	color := getStrokeColorFromPaint(paint)
-	halfStroke := paint.EffectiveLineWidth() / 2
+	halfStroke := paint.DeviceLineWidth() / 2
 
 	pad := halfStroke + 1
 	minX := int(math.Max(0, math.Floor(cx-halfW-pad)))

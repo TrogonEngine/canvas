@@ -671,7 +671,7 @@ func DetectedShapeToRenderShape(shape gg.DetectedShape, paint *gg.Paint, stroked
 	rs.CenterY = float32(shape.CenterY)
 
 	if stroked {
-		rs.HalfStroke = float32(paint.EffectiveLineWidth() / 2)
+		rs.HalfStroke = float32(paint.DeviceLineWidth() / 2)
 		rs.IsStroked = 1.0
 	}
 
