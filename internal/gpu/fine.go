@@ -13,7 +13,6 @@ import (
 type FineRasterizer struct {
 	grid     *TileGrid
 	segments *SegmentList
-	backdrop []int32
 	fillRule scene.FillStyle
 
 	// Viewport dimensions
@@ -41,7 +40,6 @@ func NewFineRasterizer(width, height uint16) *FineRasterizer {
 func (fr *FineRasterizer) Reset() {
 	fr.grid.Reset()
 	fr.segments = nil
-	fr.backdrop = nil
 }
 
 // SetFillRule sets the fill rule for coverage calculation.
@@ -58,198 +56,116 @@ func (fr *FineRasterizer) FillRule() scene.FillStyle {
 // Rasterize performs fine rasterization on coarse tile entries.
 // It calculates analytic anti-aliased coverage for each pixel.
 //
-// After processing all coarse entries (tiles with segments), this method
-// also emits solid tiles for backdrop-only positions — tiles that have
-// non-zero backdrop winding but no segment entries. These are the interior
-// tiles of filled shapes (e.g., the middle of a wide rectangle).
-//
-// Reference: Vello backdrop.wgsl prefix sum + fine.wgsl backdrop fill.
-//
-//nolint:gocognit // Complexity inherent to tile iteration + backdrop-only emission
-func (fr *FineRasterizer) Rasterize(
-	coarse *CoarseRasterizer,
-	segments *SegmentList,
-	backdrop []int32,
-) {
+// It goes through each row of tiles from left to right and carries along the
+// winding that the segments passed so far leave in each pixel row. That
+// winding is a fraction where a segment starts or ends inside a pixel row, and
+// it covers the tiles that no segment crosses, such as the inside of a wide
+// rectangle and the row of pixels along its top.
+func (fr *FineRasterizer) Rasterize(coarse *CoarseRasterizer, segments *SegmentList) {
 	fr.segments = segments
-	fr.backdrop = backdrop
 	fr.grid.Reset()
-
 	if segments == nil || len(coarse.Entries()) == 0 {
-		// Even with no entries, backdrop may contain non-zero values
-		// from a prior CalculateBackdrop() — but if entries is empty,
-		// backdrop should also be nil per CalculateBackdrop contract.
-		if backdrop != nil {
-			fr.emitBackdropOnlyTiles(backdrop, coarse)
-		}
 		return
 	}
-
+	coarse.SortEntries()
 	entries := coarse.Entries()
 	lines := segments.Segments()
+	seen := make([]int32, len(lines)) // the last tile row each line was met in, plus one
 
-	// Process tiles in sorted order, grouping by location
-	coarse.SortEntries()
-
-	// Track which tiles were visited via coarse entries so we can emit
-	// backdrop-only tiles afterward.
-	visited := make(map[uint32]bool, len(entries))
-
-	var currentX, currentY uint16 = 0xFFFF, 0xFFFF
-	var tileWinding [TileSize][TileSize]float32
-	var accumulatedWinding [TileSize]float32
-	// windingDelta tracks net integer winding from processed segments on the
-	// current row. When jumping to a non-adjacent tile on the same row, we
-	// propagate this delta into accumulatedWinding so that sub-pixel area
-	// contributions are not lost. Matches Rust Vello strip.rs:259-263.
-	var windingDelta int32
-
-	for i, entry := range entries {
-		// Check if we're at a new tile location
-		if entry.X != currentX || entry.Y != currentY {
-			// Finalize previous tile if any
-			if currentX != 0xFFFF {
-				fr.finalizeTile(currentX, currentY, &tileWinding, &accumulatedWinding)
-			}
-
-			// Detect row change vs same-row tile gap
-			if currentY != 0xFFFF && entry.Y != currentY {
-				// New row — reset winding delta
-				windingDelta = 0
-			}
-
-			// Start new tile
-			currentX, currentY = entry.X, entry.Y
-			visited[tileKey32(currentX, currentY)] = true
-			fr.initTileWinding(&tileWinding, &accumulatedWinding, currentX, currentY)
-
-			// When jumping to a non-adjacent tile on the same row,
-			// propagate windingDelta into accumulatedWinding.
-			// Rust Vello strip.rs:263: accumulated_winding = f32x4::splat(s, winding_delta as f32)
-			// The backdrop provides coarse integer winding; windingDelta adds the
-			// net contribution from segments processed in previous tiles on this row.
-			if windingDelta != 0 {
-				wdF := float32(windingDelta)
-				for y := 0; y < TileSize; y++ {
-					accumulatedWinding[y] += wdF
-					for x := 0; x < TileSize; x++ {
-						tileWinding[y][x] += wdF
-					}
-				}
-			}
+	for len(entries) > 0 {
+		tileY := entries[0].Y
+		n := 1
+		for n < len(entries) && entries[n].Y == tileY {
+			n++
 		}
+		fr.rasterizeRow(entries[:n], lines, seen, tileY)
+		entries = entries[n:]
+	}
+}
 
-		// Process segment contribution to this tile
-		if int(entry.LineIdx) < len(lines) {
-			line := lines[entry.LineIdx]
-			fr.processSegment(line, currentX, currentY, &tileWinding, &accumulatedWinding)
-
-			// Update winding delta from segments that contribute winding at this tile
-			if entry.Winding {
-				windingDelta += int32(line.Winding)
-			}
-		}
-
-		// Check if next entry is at different location (or this is last)
-		isLast := i == len(entries)-1
-		if isLast || entries[i+1].X != currentX || entries[i+1].Y != currentY {
-			fr.finalizeTile(currentX, currentY, &tileWinding, &accumulatedWinding)
-			if !isLast {
-				currentX, currentY = 0xFFFF, 0xFFFF
-			}
-		}
+// rasterizeRow rasterizes one row of tiles from its entries, in order of X.
+func (fr *FineRasterizer) rasterizeRow(entries []CoarseTileEntry, lines []LineSegment, seen []int32, tileY uint16) {
+	// Mark the last entry of each line: right of it the whole line is passed.
+	for i := len(entries) - 1; i >= 0; i-- {
+		e := &entries[i]
+		e.passed = seen[e.LineIdx] != int32(tileY)+1
+		seen[e.LineIdx] = int32(tileY) + 1
 	}
 
-	// Emit solid tiles for backdrop-only positions (interior tiles with no segments).
-	// These tiles have non-zero backdrop from the prefix sum but were never visited
-	// because no segments cross them.
-	fr.emitBackdropOnlyTilesWithVisited(backdrop, coarse, visited)
+	var winding [TileSize][TileSize]float32
+	var passed [TileSize]float32 // by the lines wholly to the left
+	x := entries[0].X
+	for len(entries) > 0 {
+		tileX := entries[0].X
+		fr.fillGap(x, tileX, tileY, &passed)
+		for y := range winding {
+			for px := range winding[y] {
+				winding[y][px] = passed[y]
+			}
+		}
+		for len(entries) > 0 && entries[0].X == tileX {
+			line := &lines[entries[0].LineIdx]
+			fr.processSegment(*line, tileX, tileY, &winding, true)
+			if entries[0].passed {
+				addPassed(line, tileY, &passed)
+			}
+			entries = entries[1:]
+		}
+		fr.finalizeTile(tileX, tileY, &winding)
+		x = tileX + 1
+	}
+	fr.fillGap(x, fr.tileColumns, tileY, &passed)
 }
 
-// tileKey32 packs tile coordinates into a single uint32 for map lookup.
-func tileKey32(x, y uint16) uint32 {
-	return uint32(y)<<16 | uint32(x)
+// addPassed adds the winding that a line leaves to its right in a row of tiles.
+func addPassed(line *LineSegment, tileY uint16, passed *[TileSize]float32) {
+	top := float32(tileY) * float32(TileHeight)
+	for y := range passed {
+		from := maxf32(line.Y0-top, float32(y))
+		to := minf32(line.Y1-top, float32(y)+1)
+		if from < to {
+			passed[y] += (to - from) * float32(line.Winding)
+		}
+	}
 }
 
-// emitBackdropOnlyTiles fills tiles that have non-zero backdrop but no coarse entries.
-// This is the fallback path when there are no coarse entries at all.
-func (fr *FineRasterizer) emitBackdropOnlyTiles(backdrop []int32, coarse *CoarseRasterizer) {
-	fr.emitBackdropOnlyTilesWithVisited(backdrop, coarse, nil)
-}
-
-// emitBackdropOnlyTilesWithVisited fills tiles that have non-zero backdrop but
-// were not visited during coarse entry processing. These are the interior tiles
-// of filled shapes — they have no segments crossing them but should be solid
-// because the winding number (from edges to the left) is non-zero.
-func (fr *FineRasterizer) emitBackdropOnlyTilesWithVisited(
-	backdrop []int32,
-	coarse *CoarseRasterizer,
-	visited map[uint32]bool,
-) {
-	if backdrop == nil {
+// fillGap covers the tiles from x0 to x1, which no line crosses.
+func (fr *FineRasterizer) fillGap(x0, x1, tileY uint16, passed *[TileSize]float32) {
+	var alpha [TileSize]uint8
+	for y, w := range passed {
+		alpha[y] = fr.alpha(w)
+	}
+	if alpha == [TileSize]uint8{} {
 		return
 	}
-
-	cols := int(coarse.TileColumns())
-	rows := int(coarse.TileRows())
-
-	for ty := 0; ty < rows; ty++ {
-		for tx := 0; tx < cols; tx++ {
-			idx := ty*cols + tx
-			if idx >= len(backdrop) || backdrop[idx] == 0 {
-				continue
+	for x := x0; x < x1; x++ {
+		tile := fr.grid.GetOrCreate(int32(x), int32(tileY))
+		for y, a := range alpha {
+			for px := range TileSize {
+				tile.SetCoverage(px, y, a)
 			}
-
-			//nolint:gosec // tx, ty bounded by viewport tile dimensions
-			key := tileKey32(uint16(tx), uint16(ty))
-			if visited != nil && visited[key] {
-				continue // Already processed via coarse entries
-			}
-
-			// This tile has non-zero backdrop and no segments — fill solid.
-			//nolint:gosec // tx, ty bounded by viewport tile dimensions
-			tile := fr.grid.GetOrCreate(int32(tx), int32(ty))
-			fr.fillTileWithBackdrop(tile, backdrop[idx])
 		}
 	}
 }
 
-// initTileWinding initializes the winding arrays for a new tile.
-func (fr *FineRasterizer) initTileWinding(
-	tileWinding *[TileSize][TileSize]float32,
-	accumulatedWinding *[TileSize]float32,
-	tileX, tileY uint16,
-) {
-	// Get backdrop for this tile
-	var backdropVal int32
-	if fr.backdrop != nil {
-		idx := int(tileY)*int(fr.tileColumns) + int(tileX)
-		if idx >= 0 && idx < len(fr.backdrop) {
-			backdropVal = fr.backdrop[idx]
-		}
+// alpha converts winding to 8-bit coverage by the fill rule.
+func (fr *FineRasterizer) alpha(winding float32) uint8 {
+	coverage := absf32(winding)
+	if fr.fillRule == scene.FillEvenOdd {
+		// |winding - 2*floor((winding + 1) / 2)|
+		coverage = absf32(coverage - 2*float32(int32(coverage*0.5+0.5)))
 	}
-
-	// Initialize accumulated winding from backdrop
-	backdropF := float32(backdropVal)
-	for y := 0; y < TileSize; y++ {
-		accumulatedWinding[y] = backdropF
-	}
-
-	// Clear tile winding
-	for y := 0; y < TileSize; y++ {
-		for x := 0; x < TileSize; x++ {
-			tileWinding[y][x] = backdropF
-		}
-	}
+	return uint8(minf32(coverage, 1)*255 + 0.5)
 }
 
 // processSegment calculates the winding contribution of a segment to a tile.
-// This is the core of the analytic anti-aliasing algorithm.
+// This is the core of the analytic anti-aliasing algorithm. With before set, it
+// includes what the part of the segment left of the tile leaves in it.
 func (fr *FineRasterizer) processSegment(
 	line LineSegment,
 	tileX, tileY uint16,
 	tileWinding *[TileSize][TileSize]float32,
-	accumulatedWinding *[TileSize]float32,
+	before bool,
 ) {
 	// Convert tile coordinates to pixel coordinates
 	tileLeftX := float32(tileX) * float32(TileWidth)
@@ -303,11 +219,17 @@ func (fr *FineRasterizer) processSegment(
 			continue // Line doesn't cross this row
 		}
 
-		// Height of line segment in this row
-		h := yMax - yMin
-
-		// Accumulate winding contribution from left edge
+		// Accumulate winding contribution from left edge, starting with the
+		// part of the line to the left of the tile.
 		acc := float32(0)
+		if before {
+			edgeY := clampf32(lineTopY-lineTopX*ySlope, yMin, yMax)
+			if dx >= 0 {
+				acc = (edgeY - yMin) * sign
+			} else {
+				acc = (yMax - edgeY) * sign
+			}
+		}
 
 		// Process each pixel column
 		for xIdx := 0; xIdx < TileWidth; xIdx++ {
@@ -340,50 +262,15 @@ func (fr *FineRasterizer) processSegment(
 			tileWinding[yIdx][xIdx] += (area*sign + acc)
 			acc += pixelH * sign
 		}
-
-		// Update accumulated winding for this row
-		accumulatedWinding[yIdx] += h * sign
 	}
 }
 
 // finalizeTile converts winding values to coverage and stores in grid.
-func (fr *FineRasterizer) finalizeTile(
-	tileX, tileY uint16,
-	tileWinding *[TileSize][TileSize]float32,
-	_ *[TileSize]float32, // accumulatedWinding - reserved for future use
-) {
+func (fr *FineRasterizer) finalizeTile(tileX, tileY uint16, tileWinding *[TileSize][TileSize]float32) {
 	tile := fr.grid.GetOrCreate(int32(tileX), int32(tileY))
-
-	// Convert winding to coverage based on fill rule
-	for y := 0; y < TileSize; y++ {
-		for x := 0; x < TileSize; x++ {
-			winding := tileWinding[y][x]
-			var coverage float32
-
-			switch fr.fillRule {
-			case scene.FillNonZero:
-				// Non-zero: coverage = |winding|, clamped to [0, 1]
-				coverage = absf32(winding)
-				if coverage > 1.0 {
-					coverage = 1.0
-				}
-
-			case scene.FillEvenOdd:
-				// Even-odd: coverage based on fractional part of winding/2
-				// Normalize: take absolute, mod 2, if > 1 then 2 - value
-				absWinding := absf32(winding)
-				// floor(winding + 0.5) to get nearest integer
-				// then coverage = |winding - 2*floor((winding + 0.5) / 2)|
-				im1 := float32(int32(absWinding*0.5 + 0.5))
-				coverage = absf32(absWinding - 2.0*im1)
-				if coverage > 1.0 {
-					coverage = 1.0
-				}
-			}
-
-			// Convert to 8-bit coverage
-			alpha := uint8(coverage*255.0 + 0.5)
-			tile.SetCoverage(x, y, alpha)
+	for y := range tileWinding {
+		for x, w := range tileWinding[y] {
+			tile.SetCoverage(x, y, fr.alpha(w))
 		}
 	}
 }
@@ -447,11 +334,9 @@ func (fr *FineRasterizer) processTileWithCurves(
 
 	// Initialize winding arrays
 	var tileWinding [TileSize][TileSize]float32
-	var accumulatedWinding [TileSize]float32
 
 	backdropF := float32(backdrop)
 	for y := 0; y < TileSize; y++ {
-		accumulatedWinding[y] = backdropF
 		for x := 0; x < TileSize; x++ {
 			tileWinding[y][x] = backdropF
 		}
@@ -460,7 +345,7 @@ func (fr *FineRasterizer) processTileWithCurves(
 	// Process each edge
 	for i := range edges {
 		edge := &edges[i]
-		fr.processEdgeForTile(edge, tileX, tileY, &tileWinding, &accumulatedWinding)
+		fr.processEdgeForTile(edge, tileX, tileY, &tileWinding)
 	}
 
 	// Convert winding to coverage and store in grid
@@ -472,22 +357,21 @@ func (fr *FineRasterizer) processEdgeForTile(
 	edge *raster.CurveEdgeVariant,
 	tileX, tileY uint16,
 	tileWinding *[TileSize][TileSize]float32,
-	accumulatedWinding *[TileSize]float32,
 ) {
 	switch edge.Type {
 	case raster.EdgeTypeLine:
 		if edge.Line != nil {
-			fr.processLineEdgeForTile(edge.Line, tileX, tileY, tileWinding, accumulatedWinding)
+			fr.processLineEdgeForTile(edge.Line, tileX, tileY, tileWinding)
 		}
 
 	case raster.EdgeTypeQuadratic:
 		if edge.Quadratic != nil {
-			fr.processQuadraticEdgeForTile(edge.Quadratic, tileX, tileY, tileWinding, accumulatedWinding)
+			fr.processQuadraticEdgeForTile(edge.Quadratic, tileX, tileY, tileWinding)
 		}
 
 	case raster.EdgeTypeCubic:
 		if edge.Cubic != nil {
-			fr.processCubicEdgeForTile(edge.Cubic, tileX, tileY, tileWinding, accumulatedWinding)
+			fr.processCubicEdgeForTile(edge.Cubic, tileX, tileY, tileWinding)
 		}
 	}
 }
@@ -497,12 +381,11 @@ func (fr *FineRasterizer) processLineEdgeForTile(
 	line *raster.LineEdge,
 	tileX, tileY uint16,
 	tileWinding *[TileSize][TileSize]float32,
-	accumulatedWinding *[TileSize]float32,
 ) {
 	// Convert raster.LineEdge to LineSegment for existing processSegment logic
 	segment := fr.lineEdgeToSegment(line, tileX, tileY)
 	if segment.Y0 != segment.Y1 { // Skip horizontal segments
-		fr.processSegment(segment, tileX, tileY, tileWinding, accumulatedWinding)
+		fr.processSegment(segment, tileX, tileY, tileWinding, false)
 	}
 }
 
@@ -512,7 +395,6 @@ func (fr *FineRasterizer) processQuadraticEdgeForTile(
 	quad *raster.QuadraticEdge,
 	tileX, tileY uint16,
 	tileWinding *[TileSize][TileSize]float32,
-	accumulatedWinding *[TileSize]float32,
 ) {
 	// Process all segments from this quadratic curve
 	for quad.CurveCount() > 0 {
@@ -520,7 +402,7 @@ func (fr *FineRasterizer) processQuadraticEdgeForTile(
 		line := quad.Line()
 		segment := fr.lineEdgeToSegment(line, tileX, tileY)
 		if segment.Y0 != segment.Y1 {
-			fr.processSegment(segment, tileX, tileY, tileWinding, accumulatedWinding)
+			fr.processSegment(segment, tileX, tileY, tileWinding, false)
 		}
 
 		// Advance to next segment using forward differencing
@@ -533,7 +415,7 @@ func (fr *FineRasterizer) processQuadraticEdgeForTile(
 	line := quad.Line()
 	segment := fr.lineEdgeToSegment(line, tileX, tileY)
 	if segment.Y0 != segment.Y1 {
-		fr.processSegment(segment, tileX, tileY, tileWinding, accumulatedWinding)
+		fr.processSegment(segment, tileX, tileY, tileWinding, false)
 	}
 }
 
@@ -543,7 +425,6 @@ func (fr *FineRasterizer) processCubicEdgeForTile(
 	cubic *raster.CubicEdge,
 	tileX, tileY uint16,
 	tileWinding *[TileSize][TileSize]float32,
-	accumulatedWinding *[TileSize]float32,
 ) {
 	// Cubic uses negative count, active while < 0
 	for cubic.CurveCount() < 0 {
@@ -551,7 +432,7 @@ func (fr *FineRasterizer) processCubicEdgeForTile(
 		line := cubic.Line()
 		segment := fr.lineEdgeToSegment(line, tileX, tileY)
 		if segment.Y0 != segment.Y1 {
-			fr.processSegment(segment, tileX, tileY, tileWinding, accumulatedWinding)
+			fr.processSegment(segment, tileX, tileY, tileWinding, false)
 		}
 
 		// Advance to next segment using forward differencing
@@ -564,7 +445,7 @@ func (fr *FineRasterizer) processCubicEdgeForTile(
 	line := cubic.Line()
 	segment := fr.lineEdgeToSegment(line, tileX, tileY)
 	if segment.Y0 != segment.Y1 {
-		fr.processSegment(segment, tileX, tileY, tileWinding, accumulatedWinding)
+		fr.processSegment(segment, tileX, tileY, tileWinding, false)
 	}
 }
 
@@ -835,24 +716,12 @@ func (sr *StripRenderer) RenderTiles(
 				sr.startStrip(entry.X, entry.Y, false)
 			}
 
-			// Initialize new tile
+			// Initialize new tile. backdrop already holds the integer winding
+			// from every segment to the left (CalculateBackdrop); windingDelta
+			// only decides whether the gap before this strip is filled — adding
+			// it to the winding again double-counted those edges (P2-RAST-016).
 			currentX, currentY = entry.X, entry.Y
 			sr.initTileWindingForStrip(&tileWinding, &accumulatedWinding, backdrop, currentX, currentY, int(coarse.TileColumns()))
-
-			// When jumping to a non-adjacent tile on the same row, propagate
-			// windingDelta into accumulatedWinding so that sub-pixel area
-			// contributions from prior tiles are not lost.
-			// Matches Rust Vello strip.rs:259-263:
-			//   accumulated_winding = f32x4::splat(s, winding_delta as f32)
-			if !prevLocation && windingDelta != 0 {
-				wdF := float32(windingDelta)
-				for y := 0; y < TileSize; y++ {
-					accumulatedWinding[y] += wdF
-					for x := 0; x < TileSize; x++ {
-						tileWinding[y][x] += wdF
-					}
-				}
-			}
 
 			prevTile = entry
 		}

@@ -210,6 +210,7 @@ type Paint struct {
 	// The mask is stored as a flat uint8 array in row-major order, with
 	// stride ClipMaskW. Values: 0 = fully clipped, 255 = fully visible.
 	// ClipMaskX/ClipMaskY define the mask origin in device pixel coordinates.
+	// Pixels outside the mask are fully clipped.
 	//
 	// Set automatically by Context.applyClipToPaint() for non-rect clips.
 	ClipMask  []uint8

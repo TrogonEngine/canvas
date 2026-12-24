@@ -270,6 +270,10 @@ func (rc *GPURenderContext) ClearClipPath() {
 // the context's render session. Completion is decided by Queue.Poll (HAL
 // completion handlers), never by a blocking wait: submissions still in flight —
 // including any of this frame's flushes — are freed at a later frame boundary.
+// Resources deferred from shared-encoder frames (pending bind groups, per-call
+// depth-clip buffers; ADR-056) are released here too: Context.BeginGPUFrame is
+// the production frame-start hook for gogpu/ui and ggcanvas, and by then the
+// previous frame has been submitted and presented.
 func (rc *GPURenderContext) BeginFrame() {
 	rc.clipRect = nil
 	rc.clipPath = nil
@@ -277,6 +281,7 @@ func (rc *GPURenderContext) BeginFrame() {
 	rc.lastView = nil
 	if rc.session != nil {
 		rc.session.drainCompleted()
+		rc.session.releaseDeferredFrameResources()
 	}
 }
 
@@ -506,6 +511,21 @@ func (rc *GPURenderContext) QueueGPUTextureDraw(target gg.GPURenderTarget, view 
 // properties (transform, color, LCD mode, atlas page) are coalesced into a
 // single batch to minimize GPU draw calls (ADR-031).
 func (rc *GPURenderContext) QueueGlyphMask(target gg.GPURenderTarget, batch GlyphMaskBatch) {
+	// Submit contiguous runs in paint order. Each draw binds one R8 texture.
+	quads, changes := batch.Quads, batch.pageChanges
+	batch.pageChanges = nil
+	start := 0
+	for _, change := range changes {
+		// Coalescing may append to this slice. Protect the following run.
+		batch.Quads = quads[start:change.quadIndex:change.quadIndex]
+		rc.queueGlyphMaskPage(target, batch)
+		start, batch.AtlasPageIndex = change.quadIndex, change.page
+	}
+	batch.Quads = quads[start:]
+	rc.queueGlyphMaskPage(target, batch)
+}
+
+func (rc *GPURenderContext) queueGlyphMaskPage(target gg.GPURenderTarget, batch GlyphMaskBatch) {
 	if rc.hasPendingTarget && !sameTarget(&rc.pendingTarget, &target) {
 		if fErr := rc.Flush(rc.pendingTarget); fErr != nil {
 			slogger().Warn("auto-flush failed", "err", fErr)
@@ -1082,7 +1102,8 @@ func (rc *GPURenderContext) Flush(target gg.GPURenderTarget) error { //nolint:cy
 	// Propagate glyph mask atlas page views for offscreen sessions.
 	// Same pattern as MSDF atlas — engine is shared, views must reach each session.
 	if len(allGlyphMaskBatches) > 0 && glyphEng != nil {
-		for i, batch := range allGlyphMaskBatches {
+		for i := range allGlyphMaskBatches {
+			batch := &allGlyphMaskBatches[i]
 			view := glyphEng.PageTextureView(batch.AtlasPageIndex)
 			if view != nil {
 				rc.session.SetGlyphMaskAtlasView(i, view, batch.IsLCD)
@@ -1124,12 +1145,23 @@ func (rc *GPURenderContext) buildScissorGroupsFromDraws() []ScissorGroup {
 
 	var groups []ScissorGroup
 	groupStart := 0
+	var order textureOrder
+	order.add(rc.pendingDraws[0].kind)
 
 	for i := 1; i <= len(rc.pendingDraws); i++ {
-		// Detect clip boundary: either end-of-slice or clip changed.
+		// Detect clip boundary: either end-of-slice or clip changed. A GPU
+		// texture also ends a group where the group's tier order would
+		// otherwise draw it out of the order it was queued in.
 		clipChanged := i < len(rc.pendingDraws) &&
-			!drawClipEqual(&rc.pendingDraws[i], &rc.pendingDraws[groupStart])
+			(!drawClipEqual(&rc.pendingDraws[i], &rc.pendingDraws[groupStart]) ||
+				order.breaks(rc.pendingDraws[i].kind))
 		atEnd := i == len(rc.pendingDraws)
+		if i < len(rc.pendingDraws) {
+			if clipChanged {
+				order = textureOrder{}
+			}
+			order.add(rc.pendingDraws[i].kind)
+		}
 
 		if clipChanged || atEnd {
 			end := i
@@ -1146,6 +1178,37 @@ func (rc *GPURenderContext) buildScissorGroupsFromDraws() []ScissorGroup {
 	}
 
 	return groups
+}
+
+// textureOrder keeps GPU textures in the order they were queued in a scissor
+// group. A group draws its commands by tier (recordGroupDraws): shapes, paths
+// and images before GPU textures, text after them. A texture queued after
+// text, or a shape, path or image queued after a texture, would then be drawn
+// in the wrong order, so it starts a new group.
+type textureOrder struct {
+	texture bool // the group has a GPU texture
+	text    bool // the group has text, which a group draws after textures
+}
+
+// breaks reports whether a draw of kind k, queued next, must start a group.
+func (o *textureOrder) breaks(k drawCommandKind) bool {
+	switch k {
+	case drawCmdGPUTexture:
+		return o.text
+	case drawCmdFillShape, drawCmdStrokeShape, drawCmdFillPath, drawCmdStrokePath, drawCmdImage:
+		return o.texture
+	default:
+		return false
+	}
+}
+
+func (o *textureOrder) add(k drawCommandKind) {
+	switch k {
+	case drawCmdGPUTexture:
+		o.texture = true
+	case drawCmdText, drawCmdGlyphMaskText:
+		o.text = true
+	}
 }
 
 // drawsToScissorGroup converts a slice of same-clip drawCommands into a single
@@ -1848,7 +1911,8 @@ func (rc *GPURenderContext) syncGlyphMaskAtlases(batches []GlyphMaskBatch) error
 		return err
 	}
 
-	for i, batch := range batches {
+	for i := range batches {
+		batch := &batches[i]
 		view := s.glyphMaskEngine.PageTextureView(batch.AtlasPageIndex)
 		if view == nil {
 			slogger().Warn("glyph mask atlas page not synced — text skipped",

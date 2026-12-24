@@ -410,15 +410,26 @@ func (s *GPURenderSession) BeginFrame() {
 	// ADR-056: release resources deferred from shared-encoder frames.
 	// By frame boundary, gogpu has submitted the shared encoder and VSync
 	// guarantees GPU completion. Safe to release now.
+	s.releaseDeferredFrameResources()
+
+	s.frameRendered = false
+	s.lastView = nil
+}
+
+// releaseDeferredFrameResources releases resources deferred from
+// shared-encoder frames (ADR-056): per-frame bind groups and per-call
+// depth-clip buffers whose release was postponed because the caller's
+// encoder is submitted after the render call returns. Callers must be at a
+// frame boundary where the previous frame's submission has completed
+// (VSync or the equivalent present barrier); releasing mid-frame would
+// destroy resources still referenced by an in-flight command buffer.
+func (s *GPURenderSession) releaseDeferredFrameResources() {
 	s.releasePendingBindGroups()
 	for _, dcr := range s.pendingDepthClipRelease {
 		dcr.Release()
 	}
 	clear(s.pendingDepthClipRelease)
 	s.pendingDepthClipRelease = s.pendingDepthClipRelease[:0]
-
-	s.frameRendered = false
-	s.lastView = nil
 }
 
 // SetFrameState sets the per-context frame tracking state before a render pass.
@@ -1009,6 +1020,20 @@ func (s *GPURenderSession) RenderFrameGrouped(target gg.GPURenderTarget, groups 
 	return s.encodeSubmitSurfaceGrouped(activeView, w, h, grpRes, baseLayerRes)
 }
 
+// releaseStencilBufPool destroys the pooled stencil-cover buffers and clears
+// the pool backing array. Pool slots can be nil: the pool grows to the path
+// count before the first entry is built, so a failed buildStencilResourcesBatch
+// leaves nil entries behind.
+func (s *GPURenderSession) releaseStencilBufPool() {
+	for _, b := range s.stencilBufPool {
+		if b != nil {
+			b.destroy()
+		}
+	}
+	clear(s.stencilBufPool)
+	s.stencilBufPool = s.stencilBufPool[:0]
+}
+
 // releaseDepthClipResources frees per-group owned depth clip buffers.
 // releasePendingBindGroups frees bind groups that were deferred during
 // multi-pass rendering. Called after command buffer submit or at frame end.
@@ -1018,6 +1043,11 @@ func (s *GPURenderSession) releasePendingBindGroups() {
 			bg.Release()
 		}
 	}
+	// Drop the released pointers from the backing array too: a bare [:0]
+	// reslice left them reachable behind the length (P3-GPU-054), the same
+	// stale-backing discipline as prevCmdBufs (drainCompleted) and
+	// pendingDepthClipRelease (releaseDeferredFrameResources).
+	clear(s.pendingBindGroupRelease)
 	s.pendingBindGroupRelease = s.pendingBindGroupRelease[:0]
 }
 
@@ -1309,10 +1339,7 @@ func (s *GPURenderSession) destroyPersistentBuffers() { //nolint:gocyclo,cyclop,
 		s.depthClipPipeline.Destroy()
 		s.depthClipPipeline = nil
 	}
-	for _, b := range s.stencilBufPool {
-		b.destroy()
-	}
-	s.stencilBufPool = s.stencilBufPool[:0]
+	s.releaseStencilBufPool()
 
 	// Clip bind group pool.
 	for i, bg := range s.clipBindPool {
@@ -1742,15 +1769,15 @@ func (s *GPURenderSession) buildConvexResources(commands []ConvexDrawCommand, w,
 	}, nil
 }
 
-// buildStencilResourcesBatch builds stencil GPU buffers for all paths,
-// reusing pooled buffer sets where possible. Unused pool entries beyond the
-// current path count are kept alive for future frames.
+// buildStencilResourcesBatch builds stencil GPU buffers for all paths.
+// Pooled buffer sets are rewritten in place. A vertex buffer is replaced only
+// when the new path is larger than its capacity. Unused pool entries beyond
+// the current path count stay alive for a later frame.
 func (s *GPURenderSession) buildStencilResourcesBatch(paths []StencilPathCommand, w, h uint32) ([]*stencilCoverBuffers, error) {
 	if len(paths) == 0 {
 		return nil, nil
 	}
 
-	// Grow pool if needed.
 	for len(s.stencilBufPool) < len(paths) {
 		s.stencilBufPool = append(s.stencilBufPool, nil)
 	}
@@ -1758,17 +1785,10 @@ func (s *GPURenderSession) buildStencilResourcesBatch(paths []StencilPathCommand
 	result := make([]*stencilCoverBuffers, len(paths))
 	for i := range paths {
 		cmd := &paths[i]
-
-		// Destroy old pooled entry and create fresh buffers.
-		// Stencil paths vary wildly per frame (different vertex counts, colors),
-		// so recreating is simpler than capacity tracking for 6 sub-buffers.
-		if s.stencilBufPool[i] != nil {
-			s.stencilBufPool[i].destroy()
-			s.stencilBufPool[i] = nil
-		}
-		bufs, err := s.stencilRenderer.createRenderBuffers(w, h, cmd.Vertices, cmd.CoverQuad, cmd.Color)
+		bufs, err := s.stencilRenderer.ensureRenderBuffers(
+			s.stencilBufPool[i], w, h, cmd.Vertices, cmd.CoverQuad, cmd.Color,
+		)
 		if err != nil {
-			// Clean up buffers created in this batch.
 			for j := 0; j < i; j++ {
 				if s.stencilBufPool[j] != nil {
 					s.stencilBufPool[j].destroy()
@@ -2496,7 +2516,8 @@ func (s *GPURenderSession) buildGlyphMaskDrawCalls(batches []GlyphMaskBatch, vie
 		D: 0, E: -2.0 / vh, F: 1.0,
 	}
 
-	for i, batch := range batches {
+	for i := range batches {
+		batch := &batches[i]
 		nQuads := len(batch.Quads)
 		if nQuads == 0 {
 			continue
@@ -2506,9 +2527,7 @@ func (s *GPURenderSession) buildGlyphMaskDrawCalls(batches []GlyphMaskBatch, vie
 		finalTransform := ortho.Multiply(batch.Transform)
 
 		if os.Getenv("GOGPU_TEXT_DEBUG") != "" {
-			bi := i
-			b := batch // capture
-			glyphMaskDebugLog(viewportW, viewportH, bi, b)
+			glyphMaskDebugLog(viewportW, viewportH, i, *batch)
 		}
 
 		// Write uniform data for this batch.
@@ -3093,14 +3112,16 @@ func (s *GPURenderSession) sliceGlyphMaskResources(
 	batchStart, batchCount int,
 ) *glyphMaskFrameResources {
 	dcStart := 0
-	for _, b := range allBatches[:batchStart] {
-		if len(b.Quads) > 0 {
+	prefix := allBatches[:batchStart]
+	for i := range prefix {
+		if len(prefix[i].Quads) > 0 {
 			dcStart++
 		}
 	}
 	dcCount := 0
-	for _, b := range allBatches[batchStart : batchStart+batchCount] {
-		if len(b.Quads) > 0 {
+	window := allBatches[batchStart : batchStart+batchCount]
+	for i := range window {
+		if len(window[i].Quads) > 0 {
 			dcCount++
 		}
 	}

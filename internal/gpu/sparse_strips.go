@@ -135,12 +135,9 @@ func (ssr *SparseStripsRasterizer) RasterizePath(
 	ssr.coarse.Rasterize(segments)
 	ssr.coarse.SortEntries()
 
-	// Phase 3: Calculate backdrop winding
-	ssr.backdrop = ssr.coarse.CalculateBackdrop()
-
-	// Phase 4: Fine rasterization - analytic anti-aliasing
+	// Phase 3: Fine rasterization - analytic anti-aliasing
 	ssr.fine.SetFillRule(ssr.fillRule)
-	ssr.fine.Rasterize(ssr.coarse, segments, ssr.backdrop)
+	ssr.fine.Rasterize(ssr.coarse, segments)
 }
 
 // RasterizeToStrips rasterizes a path and generates sparse strips.

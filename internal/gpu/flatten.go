@@ -110,19 +110,8 @@ func addMonotonicLine(segments *SegmentList, x0, y0, x1, y1 float32) {
 		winding = -1
 	}
 
-	// Skip degenerate segments (points or horizontal lines)
-	const epsilon = 1e-6
-	dy := y1 - y0
-	dx := x1 - x0
-	if absf32(dy) < epsilon && absf32(dx) < epsilon {
-		return
-	}
-	// Skip horizontal segments - they don't contribute to winding
-	if absf32(dy) < epsilon {
-		return
-	}
-
-	// Add the segment (constructor will ensure Y0 <= Y1)
+	// Add the segment (constructor will ensure Y0 <= Y1). AddLine skips points
+	// and sets horizontal segments aside.
 	segments.AddLine(x0, y0, x1, y1, winding)
 }
 
