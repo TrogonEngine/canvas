@@ -1,6 +1,9 @@
 package clip
 
 import (
+	"math"
+	"slices"
+
 	"github.com/trogonengine/canvas/internal/image"
 )
 
@@ -28,6 +31,38 @@ type MaskClipper struct {
 	mask   *image.ImageBuf
 	bounds Rect
 	rule   FillRule
+	used   pixelBox // every pixel outside it has no coverage
+}
+
+// pixelBox is the pixels [x0,x1) x [y0,y1) of a mask.
+type pixelBox struct {
+	x0, y0, x1, y1 int
+}
+
+func (b pixelBox) empty() bool { return b.x0 >= b.x1 || b.y0 >= b.y1 }
+
+// fillRow sets the coverage of pixels [x0,x1) of row y. Rows are filled from
+// top to bottom.
+func (mc *MaskClipper) fillRow(y, x0, x1 int, c uint8) {
+	fillBytes(mc.mask.RowBytes(y)[x0:x1], c)
+	if mc.used.empty() {
+		mc.used = pixelBox{x0, y, x1, y + 1}
+		return
+	}
+	mc.used = pixelBox{min(mc.used.x0, x0), mc.used.y0, max(mc.used.x1, x1), y + 1}
+}
+
+// fullIn reports whether every pixel in box has full coverage.
+func (mc *MaskClipper) fullIn(box pixelBox) bool {
+	if box.empty() {
+		return true
+	}
+	for y := box.y0; y < box.y1; y++ {
+		if !allFull(mc.mask.RowBytes(y)[box.x0:box.x1]) {
+			return false
+		}
+	}
+	return true
 }
 
 // NewMaskClipper creates a mask clipper by rasterizing the given path
@@ -100,9 +135,8 @@ func (mc *MaskClipper) Coverage(x, y float64) byte {
 		iy = mc.mask.Height() - 1
 	}
 
-	// GetRGBA returns (r, g, b, a), but for Gray8 format r=g=b=gray value
-	gray, _, _, _ := mc.mask.GetRGBA(ix, iy) //nolint:dogsled // Gray8 format has r=g=b
-	return gray
+	// The mask is always Gray8: one byte per pixel.
+	return mc.mask.Data()[iy*mc.mask.Stride()+ix]
 }
 
 // ApplyCoverage modulates the source alpha by the mask coverage at the given point.
@@ -171,17 +205,45 @@ func (mc *MaskClipper) rasterizePath(verbs []PathVerb, coords []float64, antiAli
 
 	// Scratch belongs to one mask construction. Nothing is shared by callers
 	// or held by the completed mask.
-	row := rowScratch{crossings: make([]intersection, 0, len(edges)), spans: make([]span, 0, len(edges)/2)}
+	row := rowScratch{
+		active:    make([]edge, 0, len(edges)),
+		crossings: make([]intersection, 0, len(edges)),
+		spans:     make([]span, 0, len(edges)/2),
+	}
 	if antiAlias {
-		row.coverage = make([]uint16, mc.mask.Width())
-		for y := 0; y < mc.mask.Height(); y++ {
-			mc.rasterizeScanlineAA(edges, y, &row)
+		// One past the last pixel, for the end of a run that reaches it.
+		row.delta = make([]uint16, mc.mask.Width()+1)
+	}
+	nextChange := 0.0
+	for y := 0; y < mc.mask.Height(); y++ {
+		if float64(y) >= nextChange {
+			row.active, nextChange = appendActiveEdges(row.active[:0], edges, float64(y))
 		}
-	} else {
-		for y := 0; y < mc.mask.Height(); y++ {
-			mc.rasterizeScanline(edges, y, &row)
+		if len(row.active) == 0 {
+			continue // The new mask is already empty.
+		}
+		if antiAlias {
+			mc.rasterizeScanlineAA(row.active, y, &row)
+		} else {
+			mc.rasterizeScanline(row.active, y, &row)
 		}
 	}
+}
+
+// appendActiveEdges appends the edges that touch the pixel row at y, in their
+// original order, and returns the first later row where that set can differ.
+func appendActiveEdges(active, edges []edge, y float64) ([]edge, float64) {
+	next, bottom := math.Inf(1), y+1
+	for _, e := range edges {
+		switch {
+		case e.y0 >= bottom:
+			next = min(next, math.Floor(e.y0))
+		case e.y1 > y:
+			active = append(active, e)
+			next = min(next, math.Ceil(e.y1))
+		}
+	}
+	return active, next
 }
 
 // edge represents a scanline edge for rasterization.
@@ -217,8 +279,11 @@ func (mc *MaskClipper) makeEdge(p0, p1 Point) edge {
 	return edge{x0: x0, y0: y0, x1: x1, y1: y1, dir: 1}
 }
 
+// rowScratch holds buffers reused by every row of one mask.
 type rowScratch struct {
-	coverage  []uint16
+	active    []edge
+	delta     []uint16 // coverage change from the previous pixel; zero between rows
+	changes   []int    // pixels where delta was written, possibly repeated
 	crossings []intersection
 	spans     []span
 }
@@ -230,8 +295,8 @@ type rowScratch struct {
 func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int, row *rowScratch) {
 	width := mc.mask.Width()
 	// Accumulate coverage from 4 sub-scanlines (each contributes 0-255/4).
-	coverage := row.coverage
-	clear(coverage)
+	// Only changes along the row are recorded, so long spans cost nothing here.
+	row.changes = row.changes[:0]
 
 	subOffsets := [4]float64{0.125, 0.375, 0.625, 0.875}
 	for _, off := range subOffsets {
@@ -271,7 +336,7 @@ func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int, row *rowScratch)
 				if frac > 1.0 {
 					frac = 1.0
 				}
-				coverage[px1] += uint16(frac * 64) // 64 = 255/4 ≈ per-subsample max
+				row.add(px1, px1+1, uint16(frac*64)) // 64 = 255/4 ≈ per-subsample max
 				continue
 			}
 
@@ -284,14 +349,12 @@ func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int, row *rowScratch)
 				if leftFrac < 0 {
 					leftFrac = 0
 				}
-				coverage[px1] += uint16(leftFrac * 64)
+				row.add(px1, px1+1, uint16(leftFrac*64))
 			}
 
 			// Interior pixels: full coverage for this subsample.
-			for x := px1 + 1; x < px2; x++ {
-				if x >= 0 && x < width {
-					coverage[x] += 64 // 255/4
-				}
+			if px1+1 < px2 {
+				row.add(px1+1, px2, 64) // 255/4
 			}
 
 			// Right edge pixel: fractional coverage.
@@ -303,21 +366,35 @@ func (mc *MaskClipper) rasterizeScanlineAA(edges []edge, y int, row *rowScratch)
 				if rightFrac < 0 {
 					rightFrac = 0
 				}
-				coverage[px2] += uint16(rightFrac * 64)
+				row.add(px2, px2+1, uint16(rightFrac*64))
 			}
 		}
 	}
 
-	// Write accumulated coverage to mask.
-	for x := 0; x < width; x++ {
-		if coverage[x] > 0 {
-			c := coverage[x]
-			if c > 255 {
-				c = 255
-			}
-			_ = mc.mask.SetRGBA(x, y, byte(c), byte(c), byte(c), byte(c))
+	// Write accumulated coverage to mask, one run of equal pixels at a time.
+	slices.Sort(row.changes)
+	c := uint16(0)
+	for i, x := range row.changes {
+		c += row.delta[x]
+		row.delta[x] = 0
+		end := width
+		if i+1 < len(row.changes) {
+			end = row.changes[i+1]
+		}
+		if c > 0 && x < end {
+			mc.fillRow(y, x, end, byte(min(c, 255)))
 		}
 	}
+}
+
+// add adds coverage v to pixels [x0,x1).
+func (r *rowScratch) add(x0, x1 int, v uint16) {
+	if v == 0 {
+		return
+	}
+	r.delta[x0] += v
+	r.delta[x1] -= v
+	r.changes = append(r.changes, x0, x1)
 }
 
 // rasterizeScanline fills a single scanline using the configured fill rule.
@@ -359,8 +436,8 @@ func (mc *MaskClipper) rasterizeScanline(edges []edge, y int, row *rowScratch) {
 		}
 
 		// Fill pixels
-		for x := px1; x <= px2; x++ {
-			_ = mc.mask.SetRGBA(x, y, 255, 255, 255, 255)
+		if px1 <= px2 {
+			mc.fillRow(y, px1, px2+1, 255)
 		}
 	}
 }
